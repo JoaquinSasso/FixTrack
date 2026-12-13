@@ -1,7 +1,9 @@
 // Herramientas para probar la app de punta a punta contra los emuladores.
 import { chromium } from 'playwright-core'
-export const BASE = process.env.BASE ?? 'http://127.0.0.1:5199'
-const FS = 'http://127.0.0.1:8180/v1/projects/demo-taller/databases/(default)/documents'
+export const BASE = process.env.BASE ?? 'http://127.0.0.1:5299'
+// Puertos de `npm run pruebas`. Para la versión compilada: PUERTO_DATOS=8180 PUERTO_CUENTAS=9199 (borra lo cargado ahí).
+const DATOS = `http://127.0.0.1:${process.env.PUERTO_DATOS ?? 8280}`, CUENTAS = `http://127.0.0.1:${process.env.PUERTO_CUENTAS ?? 9299}`
+const FS = `${DATOS}/v1/projects/demo-taller/databases/(default)/documents`
 export const fallas = []
 let navegador
 export async function abrir() {
@@ -42,8 +44,8 @@ export const admin = async (metodo, ruta, campos) => {
   return r.json()
 }
 export const limpiar = async () => {
-  await fetch('http://127.0.0.1:8180/emulator/v1/projects/demo-taller/databases/(default)/documents', { method: 'DELETE' })
-  await fetch('http://127.0.0.1:9199/emulator/v1/projects/demo-taller/accounts', { method: 'DELETE' })
+  await fetch(`${DATOS}/emulator/v1/projects/demo-taller/databases/(default)/documents`, { method: 'DELETE' })
+  await fetch(`${CUENTAS}/emulator/v1/projects/demo-taller/accounts`, { method: 'DELETE' })
 }
 export const tocar = (p, t, o) => p.getByRole('button', { name: t, ...o }).first().click()
 export function igual(a, b, que) { if (a !== b) throw new Error(`${que}: esperaba «${b}» y vino «${a}»`) ; console.log('  ok', que) }
@@ -118,3 +120,5 @@ export async function limpio(p) {
     return true
   }).catch(() => false), 'que se borre todo del teléfono')
 }
+/** Sigue sin el control de ingreso, aceptando la advertencia. */
+export async function saltear(p) { await tocar(p, 'Saltear el control'); await tocar(p, 'Seguir sin el control'); await p.getByText('Historial').waitFor() }

@@ -15,7 +15,7 @@ export interface DatosActa {
   telefono: string
   fallas: string
   recibida: number
-  ingreso: { cerrado: number | null; por: string; control: [string, string][]; notas: string; firma?: string | null; firmante?: string }
+  ingreso: { cerrado: number | null; por: string; control: [string, string][]; notas: string; firma?: string | null; firmante?: string; sinControl?: boolean }
   conforme: string
   entrega: string
   fotos: FotoActa[]
@@ -57,7 +57,7 @@ export async function armarActa(d: DatosActa): Promise<jsPDF> {
 
   titulo('Estado al ingresar')
   if (d.ingreso.cerrado) parrafo(`Cerrado por ${d.ingreso.por || d.taller.nombre} el ${fechaLarga(d.ingreso.cerrado)}. Desde ese momento no se puede modificar.`, 9.5, false, true)
-  else parrafo('El ingreso todavía no se cerró.', 9.5, false, true)
+  else parrafo(d.ingreso.sinControl ? 'Se recibió sin hacer el control de ingreso.' : 'El ingreso todavía no se cerró.', 9.5, false, true)
   y += 2
   for (let i = 0; i < d.ingreso.control.length; i += 2) {
     lugar(13)

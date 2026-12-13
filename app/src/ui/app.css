@@ -33,7 +33,6 @@
 .si-no { display: flex; gap: 6px; }
 .si-no button { width: 56px; height: 46px; border: 1.5px solid var(--linea-2); border-radius: var(--radio-ch); background: var(--papel); font-weight: 650; }
 .si-no button[aria-pressed='true'] { background: var(--lapicera); border-color: var(--lapicera); color: #fff; }
-.firma canvas { width: 100%; aspect-ratio: 600 / 220; border: 1.5px solid var(--linea-2); border-radius: var(--radio-ch); touch-action: none; background: #fff; display: block; }
 .item-numeros { display: grid; grid-template-columns: 96px 1fr; gap: 12px; }
 .total { justify-content: space-between; font-size: 1.5rem; font-weight: 750; padding: 4px 2px; }
 
@@ -108,8 +107,18 @@ dialog.camara[open] { display: flex; flex-direction: column; }
 .marco.pc .pie { margin-inline: -28px; padding-inline: 28px; }
 .tablero { padding: 20px 24px; display: flex; flex-direction: column; gap: 18px; min-height: 100dvh; }
 .tablero-arriba { display: flex; gap: 12px; max-width: 760px; }
-.columnas { display: grid; grid-template-columns: repeat(6, minmax(158px, 1fr)); gap: 10px; overflow-x: auto; flex: 1; align-items: stretch; }
+/* Los seis estados entran siempre. Según el lugar que quede: seis columnas, dos filas de tres o tres de dos, y cada una se desplaza por dentro. */
+.caja-columnas { container-type: inline-size; flex: 1; display: grid; }
+.columnas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
 .columna { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--radio); background: #e2e7f1; min-height: 220px; }
+@container (max-width: 1019px) {
+  .columnas { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); height: max(460px, calc(100dvh - 112px)); }
+  .columnas .columna { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: 0; }
+  .columnas .columna h2 { position: sticky; top: 0; z-index: 1; background: inherit; margin-inline: -10px; padding: 10px 14px 6px; }
+}
+@container (max-width: 499px) {
+  .columnas { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); }
+}
 .columna.sobre { background: var(--lapicera-suave); box-shadow: inset 0 0 0 2px var(--lapicera); }
 .columna h2 { display: flex; justify-content: space-between; padding: 2px 4px 4px; }
 .columna h2 .estado { font-size: 1rem; }
@@ -145,3 +154,9 @@ table.tabla { width: 100%; border-collapse: collapse; }
 .numerada li::before { content: counter(n); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--talon); font-weight: 750; font-size: 0.9rem; display: grid; place-items: center; }
 .plan { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .plan .precio { font-size: 1.35rem; font-weight: 750; }
+
+/* Presupuestos anteriores y services */
+.versiones { list-style: none; padding: 0; }
+.versiones-items { display: flex; flex-direction: column; gap: 6px; }
+.versiones-items .fila { align-items: baseline; }
+.cuenta { min-width: 28px; padding: 2px 8px; border-radius: 14px; background: var(--talon); color: var(--tinta); font-weight: 750; text-align: center; }

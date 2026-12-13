@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Camera, Lock } from 'lucide-react'
+import { Camera, Lock, QrCode } from 'lucide-react'
 import { useTaller } from '../datos/sesion'
 import { useOrden } from '../datos/vivo'
-import { milis, refOrden, sellarIngreso } from '../datos/ordenes'
+import { milis, refOrden, saltearControl, sellarIngreso } from '../datos/ordenes'
 import { sacarYGuardar, useFotos } from '../datos/fotos'
 import { avisar, guardar } from '../datos/avisador'
 import { updateDoc } from 'firebase/firestore'
 import { Campo, Cargando, Encabezado, Hoja, Segmentos, Vacio } from '../ui/piezas'
 import { Camara } from '../ui/Camara'
-import { Firma } from '../ui/Firma'
 import { Miniaturas, VisorFoto } from '../ui/VisorFoto'
 import { TextoDictado } from '../ui/Dictado'
 import { RUBROS } from '../dominio/rubros'
 import { fechaLarga, tituloEquipo } from '../dominio/texto'
 import type { Ingreso, Orden } from '../dominio/tipos'
+
+const cuantasFotos = (n: number) => (n === 1 ? '1 foto' : `${n} fotos`)
 
 export function PantallaIngreso() {
   const { oid = '' } = useParams()
@@ -36,6 +37,7 @@ function Formulario({ o }: { o: Orden }) {
   const [camara, setCamara] = useState(false)
   const [ver, setVer] = useState<string | null>(null)
   const [cerrando, setCerrando] = useState(false)
+  const [salteando, setSalteando] = useState(false)
   const sellado = !!o.ingreso.selladoEn
   const tocado = useRef(false)
 
@@ -66,9 +68,9 @@ function Formulario({ o }: { o: Orden }) {
   return (
     <main className="pagina" style={{ gap: 20 }}>
       <Encabezado titulo={nueva ? 'Cómo entró' : 'Control de ingreso'} volver={`/orden/${o.id}`}>
-        {nueva && <button className="boton limpio" onClick={() => ir(`/orden/${o.id}`, { replace: true })}>Después</button>}
+        {!o.sinControl && <button className="boton limpio" disabled={vencido || !fotos} onClick={() => setSalteando(true)}>Saltear el control</button>}
       </Encabezado>
-      {nueva && <p className="suave" style={{ marginTop: -8 }}>La orden de {tituloEquipo(o.equipo)} ya está guardada. Completá lo que puedas: es tu respaldo si hay un reclamo.</p>}
+      {nueva && <p className="suave" style={{ marginTop: -8 }}>La orden de {tituloEquipo(o.equipo)} ya está guardada. Este control es opcional, pero te lo recomendamos: es tu respaldo si hay un reclamo.</p>}
 
       <section className="pila" aria-labelledby="f"><h2 id="f">Fotos</h2>
         <div className="grilla-mezcla">
@@ -104,42 +106,50 @@ function Formulario({ o }: { o: Orden }) {
       <section className="pila junta"><h2 id="notas">Observaciones</h2>
         <TextoDictado aria-label="Observaciones" valor={d.notas} poner={(t) => poner({ notas: t })} rows={2} placeholder="Algo más que quieras dejar anotado" /></section>
 
-      <div className="pie"><button className="boton lleno grande" disabled={vencido} onClick={() => setCerrando(true)}><Lock size={20} />Cerrar el ingreso</button></div>
+      <div className="pie"><button className="boton lleno grande" disabled={vencido || !fotos} onClick={() => setCerrando(true)}><Lock size={20} />Cerrar el ingreso</button></div>
 
       {camara && <Camara lugares={r.fotos} hechas={deIngreso.map((f) => f.lugar)} cerrar={() => setCamara(false)}
         alSacar={(t) => void sacarYGuardar({ taller, yo }, o, t.archivo, 'ingreso', t.lugar, !o.portada && !deIngreso.length)} />}
       {ver && <VisorFoto tid={tid} oid={o.id} fotos={deIngreso} inicial={ver} editable={() => !vencido} cerrar={() => setVer(null)} />}
-      {cerrando && <Cerrar o={o} d={d} nFotos={deIngreso.length} cerrar={() => setCerrando(false)} hecho={(firma, firmante) => {
+      {cerrando && <Cerrar nFotos={deIngreso.length} cerrar={() => setCerrando(false)} hecho={(estaAca) => {
         tocado.current = false
-        sellarIngreso({ taller, yo }, o, { ...d, firma, firmante }, fotos ?? [])
+        sellarIngreso({ taller, yo }, o, d, fotos ?? [])
         avisar('Ingreso cerrado')
+        ir(`/orden/${o.id}`, { replace: true, state: estaAca ? { codigo: true } : null })
+      }} />}
+      {salteando && <Saltear nFotos={deIngreso.length} cerrar={() => setSalteando(false)} hecho={() => {
+        tocado.current = false
+        saltearControl({ taller, yo }, o, d, fotos ?? [])
         ir(`/orden/${o.id}`, { replace: true })
       }} />}
     </main>
   )
 }
 
-function Cerrar({ o, nFotos, cerrar, hecho }: { o: Orden; d: Ingreso; nFotos: number; cerrar: () => void; hecho: (firma: string | null, firmante: string) => void }) {
-  const [firma, setFirma] = useState<string | null>(null)
-  const [firmar, setFirmar] = useState(false)
-  const [nombre, setNombre] = useState(o.cliente.nombre)
+function Cerrar({ nFotos, cerrar, hecho }: { nFotos: number; cerrar: () => void; hecho: (estaAca: boolean) => void }) {
   return (
     <Hoja titulo="Cerrar el ingreso" cerrar={cerrar}>
-      <p>Queda fijo con la fecha y la hora{nFotos ? `, con ${nFotos === 1 ? '1 foto' : `${nFotos} fotos`}` : ''}. Después nadie puede cambiarlo, ni vos. Eso es lo que lo hace valer como respaldo.</p>
+      <p>Queda fijo con la fecha y la hora{nFotos ? `, con ${cuantasFotos(nFotos)}` : ''}. Después nadie puede cambiarlo, ni vos. Eso es lo que lo hace valer como respaldo.</p>
       {!nFotos && <p className="aviso ambar">No sacaste ninguna foto. Sin fotos es más difícil defenderte de un reclamo.</p>}
-      {firmar ? (
-        <div className="pila">
-          <Campo rotulo="Quién firma"><input className="entrada" maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} /></Campo>
-          <Firma alCambiar={setFirma} />
-          <button className="boton lleno grande" disabled={!firma || !nombre.trim()} onClick={() => hecho(firma, nombre.trim())}>Cerrar con esta firma</button>
-        </div>
-      ) : (
-        <div className="pila">
-          <button className="boton lleno grande" onClick={() => hecho(null, '')}>Cerrar y mandarle el link</button>
-          <p className="suave chico">El cliente ve las fotos en su teléfono y toca «Está todo bien».</p>
-          <button className="boton grande" onClick={() => setFirmar(true)}>Está acá: que firme ahora</button>
-        </div>
-      )}
+      <div className="pila">
+        <button className="boton lleno grande" onClick={() => hecho(false)}>Cerrar y mandarle el link</button>
+        <button className="boton grande" onClick={() => hecho(true)}><QrCode size={20} />Cerrar y mostrarle el código</button>
+        <p className="suave chico">Con el link o el código, el cliente ve lo que anotaste en su teléfono y toca «Está todo bien».</p>
+      </div>
+    </Hoja>
+  )
+}
+
+function Saltear({ nFotos, cerrar, hecho }: { nFotos: number; cerrar: () => void; hecho: () => void }) {
+  return (
+    <Hoja titulo="¿Seguir sin el control?" cerrar={cerrar}>
+      <p className="aviso ambar">{nFotos
+        ? `${nFotos === 1 ? 'La foto que sacaste queda fija' : `Las ${nFotos} fotos que sacaste quedan fijas`} con fecha y hora, y el cliente ${nFotos === 1 ? 'la' : 'las'} ve. Pero no va a quedar anotado nada más de cómo entró, y después no vas a poder agregarlo.`
+        : 'Si después te reclaman un golpe, un faltante o una falla que ya estaba, no vas a tener cómo demostrar que entró así.'}</p>
+      <div className="pila">
+        <button className="boton grande" onClick={cerrar}>Volver al control</button>
+        <button className="boton lleno grande" onClick={hecho}>Seguir sin el control</button>
+      </div>
     </Hoja>
   )
 }

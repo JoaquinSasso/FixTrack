@@ -154,7 +154,7 @@ function Tablero({ abierta }: { abierta?: string }) {
         </select>
       </div>
       {antes.length > 0 && <section className="pila junta" aria-label="Órdenes cerradas"><h2>Entregadas antes</h2><div className="antes">{antes.slice(0, 12).map((o) => <Tarjeta key={o.id} o={o} abrir={() => abrir(o)} />)}</div></section>}
-      <div className="columnas">
+      <div className="caja-columnas"><div className="columnas">
         {COLUMNAS.map((c) => {
           const suyas = visibles.filter((o) => o.estado === c)
           return (
@@ -165,7 +165,7 @@ function Tablero({ abierta }: { abierta?: string }) {
             </section>
           )
         })}
-      </div>
+      </div></div>
       {!ordenes.length && <SinOrdenes filtro="todas" buscando={false} hay={false} />}
       {abierta && <aside className="panel" aria-label="Detalle de la orden"><PantallaOrden key={abierta} enPanel /></aside>}
     </div>

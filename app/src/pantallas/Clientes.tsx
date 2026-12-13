@@ -1,20 +1,28 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ChevronRight, MessageCircle, Phone, Plus, Search } from 'lucide-react'
+import { CalendarClock, ChevronRight, MessageCircle, Phone, Plus, Search } from 'lucide-react'
 import { collection, doc, endAt, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAt, where } from 'firebase/firestore'
 import { db } from '../datos/firebase'
 import { useTaller } from '../datos/sesion'
-import { editarCliente, milis, ordenesDe, refDinero } from '../datos/ordenes'
+import { editarCliente, milis, ordenesDe, ponerService, refDinero } from '../datos/ordenes'
 import { avisar, registrarError } from '../datos/avisador'
 import { Campo, Cargando, Encabezado, Hoja, Serie, Vacio } from '../ui/piezas'
 import { Tarjeta } from './Inicio'
+import { paraOfrecer, useServices } from './Services'
+import { enDias, leToca, proximoService, verFecha } from '../dominio/service'
 import { caracteristica, digitos, fecha, limpiarSerie, plata, sinTildes, telefono, tituloEquipo, verSerie, verTelefono } from '../dominio/texto'
 import { linkWhatsapp } from '../dominio/mensajes'
 import { RUBROS } from '../dominio/rubros'
 import type { Cliente, Equipo, Orden } from '../dominio/tipos'
 
+const Service = ({ e }: { e: Equipo }) => e.proximoService?.fecha
+  ? <><br /><span className={`chico num ${leToca(e.proximoService) ? 'atrasado' : 'suave'}`}>{leToca(e.proximoService) ? 'Ya le toca el service' : 'Próximo service'} {verFecha(e.proximoService.fecha)}</span></> : null
+
 export function Clientes() {
   const { tid, taller } = useTaller()
+  const mecanica = taller.rubro === 'mecanica'
+  const services = useServices(mecanica)
+  const n = paraOfrecer(services).length
   const ir = useNavigate()
   const [texto, setTexto] = useState('')
   const [clientes, setClientes] = useState<Cliente[] | null>(null)
@@ -47,8 +55,9 @@ export function Clientes() {
       <Encabezado titulo="Clientes" />
       <div className="buscador"><Search size={20} aria-hidden="true" />
         <input className="entrada" type="search" aria-label="Buscar clientes" placeholder={`Nombre, teléfono o ${taller.rubro === 'mecanica' ? 'patente' : 'IMEI'}`} value={texto} onChange={(e) => setTexto(e.target.value)} /></div>
+      {mecanica && !texto && <ul className="lista"><li><button className="renglon" onClick={() => ir('/services')}><CalendarClock /><span className="crece fuerte">Services para ofrecer</span>{n > 0 && <span className="cuenta num">{n}</span>}<ChevronRight size={20} /></button></li></ul>}
       {equipos.length > 0 && <ul className="lista">{equipos.map((e) => (
-        <li key={e.id}><button className="renglon" onClick={() => ir(`/equipo/${e.id}`)}><span className="crece"><span className="fuerte">{tituloEquipo(e)}</span><br /><span className="suave chico">{e.clienteNombre}</span></span><Serie serie={e.serie} rubro={taller.rubro} corta /><ChevronRight size={20} /></button></li>))}</ul>}
+        <li key={e.id}><button className="renglon" onClick={() => ir(`/equipo/${e.id}`)}><span className="crece"><span className="fuerte">{tituloEquipo(e)}</span><br /><span className="suave chico">{e.clienteNombre}</span><Service e={e} /></span><Serie serie={e.serie} rubro={taller.rubro} corta /><ChevronRight size={20} /></button></li>))}</ul>}
       {!clientes ? <Cargando /> : clientes.length ? (
         <ul className="lista">{clientes.map((c) => (
           <li key={c.id}><button className="renglon" onClick={() => ir(`/clientes/${c.id}`)}><span className="crece"><span className="fuerte">{c.nombre}</span><br /><span className="suave chico num">{c.telefono ? verTelefono(c.telefono) : 'Sin teléfono'}</span></span><ChevronRight size={20} /></button></li>))}</ul>
@@ -90,7 +99,7 @@ export function FichaCliente() {
       {c.notas && <p className="aviso">{c.notas}</p>}
       {debe.length > 0 && <div className="aviso ambar"><p className="fuerte num">Debe {plata(debe.reduce((a, x) => a + x.monto, 0))}</p>{debe.map(({ o, monto }) => <button key={o.id} className="boton" onClick={() => ir(`/orden/${o.id}`)}>Orden {o.numero ?? o.codigo} · {plata(monto)}</button>)}</div>}
       {equipos.length > 0 && <section className="pila"><h2>{taller.rubro === 'mecanica' ? 'Vehículos' : 'Equipos'}</h2><ul className="lista">{equipos.map((e) => (
-        <li key={e.id}><button className="renglon" onClick={() => ir(`/equipo/${e.id}`)}><span className="crece fuerte">{tituloEquipo(e)}</span><Serie serie={e.serie} rubro={taller.rubro} corta /><ChevronRight size={20} /></button></li>))}</ul></section>}
+        <li key={e.id}><button className="renglon" onClick={() => ir(`/equipo/${e.id}`)}><span className="crece"><span className="fuerte">{tituloEquipo(e)}</span><Service e={e} /></span><Serie serie={e.serie} rubro={taller.rubro} corta /><ChevronRight size={20} /></button></li>))}</ul></section>}
       <section className="pila"><h2>Órdenes</h2>{!ordenes ? <Cargando /> : <ul className="ordenes">{ordenes.map((o) => <li key={o.id}><Tarjeta o={o} abrir={() => ir(`/orden/${o.id}`)} /></li>)}</ul>}</section>
       {!vencido && <div className="pie"><button className="boton talon grande" onClick={() => ir(`/nueva?cliente=${c.id}`)}><Plus />Nueva orden</button></div>}
       {editar && <EditarCliente c={c} cerrar={() => setEditar(false)} />}
@@ -124,11 +133,12 @@ export function FichaEquipo() {
   const { eid = '' } = useParams()
   const { tid, taller, vencido } = useTaller()
   const ir = useNavigate()
-  const [e, setE] = useState<(Equipo & { proximoService?: { fecha?: string; km?: string } }) | null | undefined>()
+  const [e, setE] = useState<Equipo | null | undefined>()
+  const [cambiar, setCambiar] = useState(false)
   const [ordenes, setOrdenes] = useState<Orden[] | null>(null)
   useEffect(() => {
-    getDoc(doc(db, 'talleres', tid, 'equipos', eid)).then((d) => setE(d.exists() ? ({ ...d.data(), id: d.id } as Equipo) : null)).catch(() => setE(null))
     ordenesDe(tid, 'equipo.id', eid).then(setOrdenes).catch(() => setOrdenes([]))
+    return onSnapshot(doc(db, 'talleres', tid, 'equipos', eid), (d) => setE(d.exists() ? ({ ...d.data(), id: d.id } as Equipo) : null), () => setE(null))
   }, [tid, eid])
   if (e === undefined) return <Cargando />
   if (!e) return <main className="pagina"><Encabezado titulo={RUBROS[taller.rubro].equipo} volver="/clientes" /><Vacio>No encontramos esta ficha.</Vacio></main>
@@ -138,10 +148,26 @@ export function FichaEquipo() {
       <Encabezado titulo={tituloEquipo(e)} volver="/clientes" />
       <div className="fila envuelve" style={{ justifyContent: 'space-between' }}><Serie serie={e.serie} rubro={taller.rubro} /><span className="suave num">{[e.tipo, e.anio, e.km ? `${e.km.toLocaleString('es-AR')} km` : ''].filter(Boolean).join(' · ')}</span></div>
       <button className="boton" style={{ justifyContent: 'space-between' }} onClick={() => ir(`/clientes/${e.clienteId}`)}>{e.clienteNombre}<ChevronRight size={20} /></button>
-      {s && <p className="aviso azul">Próximo service{s.km && `: ${s.km.startsWith('+') ? `en ${Number(s.km.slice(1)).toLocaleString('es-AR')}` : `a los ${Number(s.km).toLocaleString('es-AR')}`} km`}{s.fecha && `, alrededor del ${fecha(Date.parse(s.fecha + 'T15:00:00Z'))} de ${s.fecha.slice(0, 4)}`}.</p>}
+      {taller.rubro === 'mecanica' && <div className={`aviso ${leToca(s) ? 'ambar' : 'azul'} fila`} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <p className="crece">{s ? <>{leToca(s) ? 'Ya le toca el service' : 'Próximo service'}: <strong className="num">{proximoService(s)}</strong></> : 'Sin fecha para el próximo service'}</p>
+        {!vencido && <button className="boton limpio" onClick={() => setCambiar(true)}>{s ? 'Cambiar' : 'Poner'}</button>}</div>}
       <section className="pila"><h2>Historial</h2>{!ordenes ? <Cargando /> : <ul className="ordenes">{ordenes.map((o) => <li key={o.id} className="pila junta"><span className="chico suave num">{fecha(milis(o.creadaEn))} de {new Date(milis(o.creadaEn)).getFullYear()}</span><Tarjeta o={o} abrir={() => ir(`/orden/${o.id}`)} /></li>)}</ul>}</section>
       {!vencido && <div className="pie"><button className="boton talon grande" onClick={() => ir(`/nueva?equipo=${e.id}`)}><Plus />Nueva orden</button></div>}
       <span className="solo-lector">{verSerie(e.serie, taller.rubro)}</span>
+      {cambiar && <CambiarService e={e} cerrar={() => setCambiar(false)} />}
     </main>
+  )
+}
+
+function CambiarService({ e, cerrar }: { e: Equipo; cerrar: () => void }) {
+  const { tid } = useTaller()
+  const [f, setF] = useState(e.proximoService?.fecha ?? enDias(365))
+  const poner = (s: Equipo['proximoService']) => { ponerService(tid, e.id, s ?? null); avisar('Guardado'); cerrar() }
+  return (
+    <Hoja titulo="Próximo service" cerrar={cerrar}>
+      <Campo rotulo="Fecha aproximada" ayuda="Cuando llegue, el vehículo aparece en «Services para ofrecer»."><input className="entrada" type="date" value={f} onChange={(x) => setF(x.target.value)} /></Campo>
+      <button className="boton lleno grande" disabled={!f} onClick={() => poner({ ...(e.proximoService?.km ? { km: e.proximoService.km } : {}), fecha: f })}>Guardar</button>
+      {e.proximoService && <button className="boton" onClick={() => poner(null)}>Quitar el aviso</button>}
+    </Hoja>
   )
 }

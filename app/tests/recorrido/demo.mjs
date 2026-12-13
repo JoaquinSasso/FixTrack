@@ -1,5 +1,5 @@
 // Panel propio, demo en el teléfono del dueño, «Quedármela» y vencimiento. Corre para los dos rubros.
-import { BASE, admin, cargarOrden, correr, entrarInvitado, foto, hasta, igual, leer, ok, telefono, tocar } from './ayuda.mjs'
+import { BASE, admin, cargarOrden, correr, entrarInvitado, foto, hasta, igual, leer, ok, saltear, telefono, tocar } from './ayuda.mjs'
 
 for (const rubro of ['Mecánico', 'Celulares']) await correr(`demo-${rubro}`, async () => {
   console.log(`Demo de ${rubro}`)
@@ -24,7 +24,7 @@ for (const rubro of ['Mecánico', 'Celulares']) await correr(`demo-${rubro}`, as
   console.log('Lo que carga el dueño')
   await tocar(h, 'Nueva orden'); await h.getByLabel('Teléfono del cliente').fill('2644777777'); await h.getByLabel('Nombre').fill('Cliente Real'); await h.getByLabel('Marca').fill(rubro === 'Celulares' ? 'Samsung' : 'Ford'); await h.getByLabel('Modelo').fill('Propio')
   await foto(h, 'demo-nueva', true); await tocar(h, 'Guardar orden'); await h.getByRole('heading', { name: 'Cómo entró' }).waitFor(); await foto(h, 'demo-ingreso', true)
-  await tocar(h, 'Después'); await h.getByRole('heading', { name: 'Orden 8' }).waitFor(); ok('su orden sigue la numeración: 8')
+  await saltear(h); await h.getByRole('heading', { name: 'Orden 8' }).waitFor(); ok('su orden sigue la numeración: 8')
 
   console.log('Quedármela')
   await h.goto(`${BASE}/app/`); await tocar(h, 'Quedármela'); await h.getByText('Empiezan 14 días gratis').waitFor(); await foto(h, 'quedarmela', true)

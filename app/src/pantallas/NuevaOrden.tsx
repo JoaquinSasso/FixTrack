@@ -5,7 +5,7 @@ import { collection, doc, getDoc, getDocFromCache, getDocs, limit, query, where,
 import { db } from '../datos/firebase'
 import { useTaller } from '../datos/sesion'
 import { useOrdenes } from '../datos/vivo'
-import { crearOrden, idEquipo, milis, ordenesDe } from '../datos/ordenes'
+import { crearOrden, idEquipo, milis, ordenesDe, sellarIngreso } from '../datos/ordenes'
 import { guardarFoto, prepararFoto, type FotoLista } from '../datos/fotos'
 import { avisar, registrarError } from '../datos/avisador'
 import { Campo, Encabezado, Opciones } from '../ui/piezas'
@@ -132,10 +132,12 @@ export function NuevaOrden() {
       ...b, telefono: tel ?? '', serie, asignadaA: equipo.find((x) => x.uid === b.asignadaA) ?? null, garantiaDe: garantia,
       segundos: Math.min(1800, Math.round((Date.now() - inicio.current) / 1000)),
     })
-    fotos.forEach((x, i) => guardarFoto({ taller, yo }, o, x.f, 'ingreso', x.lugar, i === 0))
+    const guardadas = fotos.map((x, i) => guardarFoto({ taller, yo }, o, x.f, 'ingreso', x.lugar, i === 0))
+    // Sin control no hay nada que completar: las fotos quedan fijas y el cliente ya las ve.
+    if (o.sinControl && guardadas.length) sellarIngreso({ taller, yo }, o, o.ingreso, guardadas, true)
     sessionStorage.removeItem(CLAVE)
     ir(`/orden/${o.id}`, { replace: true })
-    ir(`/orden/${o.id}/ingreso?nueva=1`)
+    if (!o.sinControl) ir(`/orden/${o.id}/ingreso?nueva=1`)
   }
 
   const campoSerie = (

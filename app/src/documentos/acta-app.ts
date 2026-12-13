@@ -11,9 +11,9 @@ export async function actaDesdeApp(o: Orden, fotos: Foto[], control: [string, st
   const p = await armarActa({
     taller: t, numero: String(o.numero ?? o.codigo), equipo: tituloEquipo(o.equipo), rotuloSerie: RUBROS[t.rubro].serie, serie: verSerie(o.equipo.serie, t.rubro),
     cliente: o.cliente.nombre, telefono: o.cliente.telefono, fallas: [...o.fallas, o.detalle].filter(Boolean).join(', '), recibida: milis(o.creadaEn),
-    ingreso: { cerrado: o.ingreso.selladoEn ? milis(o.ingreso.selladoEn) : null, por: o.ingreso.selladoPor ?? '', control, notas: o.ingreso.notas, firma: o.ingreso.firma, firmante: o.ingreso.firmante },
+    ingreso: { cerrado: o.ingreso.selladoEn ? milis(o.ingreso.selladoEn) : null, por: o.ingreso.selladoPor ?? '', control, notas: o.ingreso.notas, firma: o.ingreso.firma, firmante: o.ingreso.firmante, sinControl: o.sinControl },
     conforme: !o.conforme ? '' : o.conforme.valor === 'conforme'
-      ? `${o.conforme.nombre} dio el conforme el ${fechaLarga(milis(o.conforme.en))}${o.ingreso.firma ? ' con su firma.' : ' desde su teléfono.'}`
+      ? `${o.conforme.nombre} dio el conforme el ${fechaLarga(milis(o.conforme.en))}${o.ingreso.firma ? ' con su firma.' : o.conforme.anotadoPor ? ` en el taller, según anotó ${o.conforme.anotadoPor}.` : ' desde su teléfono.'}`
       : `${o.conforme.nombre} observó el ${fechaLarga(milis(o.conforme.en))}: ${o.conforme.texto}`,
     entrega: o.estado === 'entregado' ? `Entregado el ${fechaLarga(milis(o.cerradaEn))}. ${o.garantiaDias ? `Garantía: ${o.garantiaDias} días.` : 'Sin garantía.'}` : '',
     fotos: [...fotos].sort((a, b) => orden.indexOf(a.etapa) - orden.indexOf(b.etapa) || milis(a.en) - milis(b.en))

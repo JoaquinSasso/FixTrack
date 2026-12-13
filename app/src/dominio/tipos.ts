@@ -18,7 +18,11 @@ export interface Taller {
   duenioUid: string
   creado: Sello
   plan: Plan
-  ajustes: { tecnicoVePrecios: boolean }
+  ajustes: {
+    tecnicoVePrecios: boolean
+    /** El taller decidió no usar el control de ingreso. */
+    sinControl?: boolean
+  }
   condiciones?: string
   mensajes?: Partial<Record<Aviso, string>>
 }
@@ -37,7 +41,15 @@ export interface EquipoRef {
   serie: string
   anio?: string
 }
-export interface Equipo extends EquipoRef { clienteId: string; clienteNombre: string; km?: number; actualizado?: Sello; ejemplo?: boolean }
+export interface ProximoService {
+  /** AAAA-MM-DD, aproximada. */
+  fecha?: string
+  /** "94200" son los kilómetros a los que toca; "+10000", los que faltan desde la entrega. */
+  km?: string
+  /** Día en que se le ofreció por WhatsApp. */
+  ofrecido?: string
+}
+export interface Equipo extends EquipoRef { clienteId: string; clienteNombre: string; km?: number; proximoService?: ProximoService | null; actualizado?: Sello; ejemplo?: boolean }
 
 export interface Ingreso {
   /** Respuestas del control: true, false o un texto corto. */
@@ -73,13 +85,16 @@ export interface Orden {
   detalle: string
   prometida?: string | null
   ingreso: Ingreso
-  conforme?: { valor: 'conforme' | 'observado'; nombre: string; texto: string; en: Sello } | null
+  /** Se siguió sin hacer el control, a propósito. Con fotos, el ingreso queda cerrado igual. */
+  sinControl?: boolean
+  /** `anotadoPor`: lo dijo en el mostrador y lo anotó alguien del taller; no salió de su teléfono. */
+  conforme?: { valor: 'conforme' | 'observado'; nombre: string; texto: string; en: Sello; anotadoPor?: string } | null
   presupuesto: { estado: 'no' | 'enviado' | 'aprobado' | 'rechazado'; version: number; en: Sello }
   aviso: Aviso | null
   token: string
   garantiaDe?: string | null
   garantiaDias?: number
-  proximoService?: { fecha?: string; km?: string } | null
+  proximoService?: ProximoService | null
   motivoAnulada?: string
   rechazo?: string
   fotos: number
@@ -99,6 +114,8 @@ export interface Dinero {
   medio?: string
   debe?: number
 }
+/** Lo que se le mandó al cliente cada vez. No se modifica. */
+export interface VersionPresupuesto extends Dinero { version: number; en: Sello; por: string }
 
 export type TipoEvento =
   | 'creada' | 'estado' | 'nota' | 'foto' | 'sello' | 'presupuesto' | 'cliente' | 'asignacion' | 'aviso' | 'dato' | 'cobro'
@@ -111,6 +128,9 @@ export interface Evento {
   en: Sello
   enTelefono: number
   foto?: string
+  /** En las respuestas a un presupuesto: a cuál versión y qué dijo. */
+  version?: number
+  aprobo?: boolean
   ejemplo?: boolean
 }
 
@@ -148,6 +168,7 @@ export interface Publico {
   estado: Estado
   pasos: { estado: Estado; en: number }[]
   conforme?: boolean
+  sinControl?: boolean
   ingreso: { selladoEn: Sello; control: { c: string; v: string }[]; notas: string; fotos: { id: string; lugar: string; nota: string; marcas: Marca[] }[] }
   entrega: { id: string; lugar: string }[]
   presupuesto: { version: number; estado: 'no' | 'enviado' | 'aprobado' | 'rechazado'; items: Item[]; total: number; nota: string; enviado: number } | null

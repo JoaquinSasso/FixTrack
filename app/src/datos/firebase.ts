@@ -15,6 +15,6 @@ export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager(), cacheSizeBytes: 300 * 1024 * 1024 }),
 })
 if (local) {
-  connectAuthEmulator(auth, `http://${location.hostname}:9199`, { disableWarnings: true })
-  connectFirestoreEmulator(db, location.hostname, 8180)
+  connectAuthEmulator(auth, `http://${location.hostname}:${import.meta.env.VITE_PUERTO_CUENTAS ?? 9199}`, { disableWarnings: true })
+  connectFirestoreEmulator(db, location.hostname, Number(import.meta.env.VITE_PUERTO_DATOS ?? 8180))
 }

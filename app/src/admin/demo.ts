@@ -106,6 +106,7 @@ export async function crearDemo(d: DatosDemo, avance: (t: string) => void): Prom
       fotos: fotos.length, portada, ejemplo: true, ...(e.estado === 'entregado' ? { garantiaDias: 90 } : {}),
     })
     if (total) lote.set(doc(ref, 'dinero', 'actual'), { items: e.items, total, nota: '', ...(e.estado === 'entregado' ? { cobrado: total, medio: 'Efectivo', debe: 0 } : {}), ejemplo: true })
+    if (total) lote.set(doc(ref, 'dinero', 'v1'), { items: e.items, total, nota: '', en: antes(paso(1)), por: quien?.nombre ?? d.vendedor, ejemplo: true })
     lote.set(doc(db, 'talleres', tid, 'clientes', cid), { id: cid, nombre: e.cliente, buscar: sinTildes(e.cliente), telefono: d.telefono, actualizado: antes(e.horas), ejemplo: true })
     lote.set(doc(db, 'talleres', tid, 'equipos', eid), { ...equipo, clienteId: cid, clienteNombre: e.cliente, ...(e.km ? { km: Number(e.km) } : {}), actualizado: antes(e.horas), ejemplo: true })
     lote.set(doc(db, 'publico', token), {
@@ -120,6 +121,13 @@ export async function crearDemo(d: DatosDemo, avance: (t: string) => void): Prom
     if (cerrado) { ev(e.horas - 0.2, 'sello', 'Cerró el ingreso'); ev(e.horas - 0.5, 'cliente', 'Dio conforme al ingreso desde su teléfono', `${e.cliente} (cliente)`) }
     camino.slice(1).forEach((s, i) => (s === 'aprobado' ? ev(paso(i + 1), 'cliente', 'Aprobó el presupuesto desde su teléfono', `${e.cliente} (cliente)`) : ev(paso(i + 1), s === 'presupuestado' ? 'presupuesto' : 'estado', s === 'presupuestado' ? 'Hizo el presupuesto' : ESTADOS[s].nombre)))
     e.notas.forEach(([h, t]) => ev(h, 'nota', t))
+    await lote.commit()
+  }
+  if (d.rubro === 'mecanica') {
+    // Un vehículo que no está en el taller y ya le toca el service, para mostrar esa lista.
+    const lote = writeBatch(db); const cid = 'ej_normapaz'
+    lote.set(doc(db, 'talleres', tid, 'clientes', cid), { id: cid, nombre: 'Norma Paz', buscar: 'norma paz', telefono: d.telefono, actualizado: antes(24 * 190), ejemplo: true })
+    lote.set(doc(db, 'talleres', tid, 'equipos', idEquipo('AD318MN')), { id: idEquipo('AD318MN'), tipo: 'Auto', marca: 'Peugeot', modelo: '208', serie: 'AD318MN', anio: '', clienteId: cid, clienteNombre: 'Norma Paz', km: 41200, proximoService: { fecha: dia(ahora - 4 * 864e5), km: '46200' }, actualizado: antes(24 * 190), ejemplo: true })
     await lote.commit()
   }
   await setDoc(doc(db, 'visitas', tid), { taller: d.nombre.trim(), rubro: d.rubro, contacto: d.contacto.trim(), telefono: d.telefono, nota: d.nota.trim(), estado: 'demo', tid, inv, creada: Timestamp.now(), seguir: dia(ahora + 3 * 864e5) })

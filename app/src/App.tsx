@@ -17,6 +17,7 @@ import { linkWhatsapp } from './dominio/mensajes'
 
 const Presupuesto = lazy(() => import('./pantallas/Presupuesto').then((m) => ({ default: m.Presupuesto })))
 const Clientes = lazy(() => import('./pantallas/Clientes').then((m) => ({ default: m.Clientes })))
+const Services = lazy(() => import('./pantallas/Services').then((m) => ({ default: m.Services })))
 const FichaCliente = lazy(() => import('./pantallas/Clientes').then((m) => ({ default: m.FichaCliente })))
 const FichaEquipo = lazy(() => import('./pantallas/Clientes').then((m) => ({ default: m.FichaEquipo })))
 const Mas = lazy(() => import('./pantallas/Mas').then((m) => ({ default: m.Mas })))
@@ -43,6 +44,7 @@ export function App() {
             <Route path="/orden/:oid/ingreso" element={<PantallaIngreso />} />
             <Route path="/orden/:oid/presupuesto" element={<Presupuesto />} />
             <Route path="/clientes" element={<Clientes />} />
+            <Route path="/services" element={<Services />} />
             <Route path="/clientes/:cid" element={<FichaCliente />} />
             <Route path="/equipo/:eid" element={<FichaEquipo />} />
             <Route path="/mas" element={<Mas />} />

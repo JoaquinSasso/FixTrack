@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Plus, Trash2 } from 'lucide-react'
+import { History, Plus, Trash2 } from 'lucide-react'
 import { useTaller } from '../datos/sesion'
 import { useOrden } from '../datos/vivo'
-import { enviarPresupuesto, guardarDinero, marcarAvisado, totalItems, useDinero } from '../datos/ordenes'
+import { enviarPresupuesto, guardarDinero, marcarAvisado, totalItems, useDinero, useEventos } from '../datos/ordenes'
 import { avisar } from '../datos/avisador'
 import { Campo, Cargando, Encabezado, Segmentos, Vacio } from '../ui/piezas'
+import { Versiones } from './Versiones'
 import { linkWhatsapp, mensaje } from '../dominio/mensajes'
 import { leerPlata, plata, tituloEquipo } from '../dominio/texto'
 import type { Dinero, Item, Orden } from '../dominio/tipos'
@@ -33,6 +34,8 @@ function Formulario({ o, inicial }: { o: Orden; inicial: Dinero | null }) {
     ? inicial.items.map((i) => ({ id: ++sec, detalle: i.detalle, cantidad: String(i.cantidad), precio: String(i.precio), tipo: i.tipo }))
     : [{ ...nuevo('mano'), detalle: 'Mano de obra' }])
   const [nota, setNota] = useState(inicial?.nota ?? '')
+  const [versiones, setVersiones] = useState(false)
+  const eventos = useEventos(taller.id, o.id)
   const tocado = useRef(false)
   const items: Item[] = l.filter((x) => x.detalle.trim() || leerPlata(x.precio)).map((x) => ({ detalle: x.detalle.trim() || (x.tipo === 'mano' ? 'Mano de obra' : 'Repuesto'), cantidad: Math.max(1, Number(x.cantidad) || 1), precio: leerPlata(x.precio), tipo: x.tipo }))
   const total = totalItems(items)
@@ -57,6 +60,7 @@ function Formulario({ o, inicial }: { o: Orden; inicial: Dinero | null }) {
       <Encabezado titulo={`Presupuesto · ${tituloEquipo(o.equipo)}`} volver={`/orden/${o.id}`} />
       {o.presupuesto.estado === 'enviado' && <p className="aviso ambar">Ya le mandaste un presupuesto. Si lo cambiás, el cliente tiene que aprobarlo de nuevo.</p>}
       {o.presupuesto.estado === 'aprobado' && <p className="aviso verde">El cliente aprobó la versión {o.presupuesto.version}. Si lo cambiás, vuelve a pedirle la aprobación.</p>}
+      {o.presupuesto.version > 0 && <button className="boton limpio" style={{ alignSelf: 'flex-start' }} onClick={() => setVersiones(true)}><History size={20} />{o.presupuesto.version === 1 ? 'Ver el que mandaste' : `Ver las ${o.presupuesto.version} versiones`}</button>}
       <ul className="pila">
         {l.map((x, i) => (
           <li key={x.id} className="tarjeta item">
@@ -79,6 +83,7 @@ function Formulario({ o, inicial }: { o: Orden; inicial: Dinero | null }) {
         {o.cliente.telefono && <button className="boton lleno grande" style={{ flexBasis: '100%' }} disabled={!total || vencido} onClick={() => enviar(true)}>Mandar por WhatsApp</button>}
         <button className="boton" disabled={!total || vencido} onClick={() => enviar(false)}>Guardar sin mandarlo</button>
       </div>
+      {versiones && <Versiones o={o} eventos={eventos ?? []} cerrar={() => setVersiones(false)} />}
     </main>
   )
 }

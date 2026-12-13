@@ -35,7 +35,7 @@ const ruta = (f: Firestore, ...p: string[]) => doc(f, 'talleres', T, ...p)
 beforeAll(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-taller',
-    firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8180 },
+    firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8280 },
   })
 })
 afterAll(() => env.cleanup())

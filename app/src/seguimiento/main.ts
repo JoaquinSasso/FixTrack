@@ -12,7 +12,7 @@ import type { Publico } from '../dominio/tipos'
 
 const local = import.meta.env.VITE_EMULADORES === '1'
 const db = getFirestore(initializeApp(local ? { ...config, projectId: 'demo-taller' } : config))
-if (local) connectFirestoreEmulator(db, location.hostname, 8180)
+if (local) connectFirestoreEmulator(db, location.hostname, Number(import.meta.env.VITE_PUERTO_DATOS ?? 8180))
 
 const raiz = document.getElementById('raiz')!
 const token = location.pathname.split('/').filter(Boolean)[1] ?? ''
@@ -101,7 +101,7 @@ function pintar() {
         <label>Tu nombre<input name="nombre" required maxlength="80" autocomplete="name" value="${p.cliente}"></label>
         <button class="si" value="conforme">Está todo bien</button><button value="observado">Hay algo distinto</button>
         <label class="extra" hidden>¿Qué ves distinto?<textarea name="texto" maxlength="500" rows="3"></textarea></label></form>`}
-    </section>` : h`<section class="tarjeta"><p>El taller está terminando de registrar el ingreso. Cuando lo cierre, acá vas a ver las fotos.</p></section>`}
+    </section>` : !p.sinControl && h`<section class="tarjeta"><p>El taller está terminando de registrar el ingreso. Cuando lo cierre, acá vas a ver las fotos.</p></section>`}
 
     ${(p.entrega ?? []).length > 0 && h`<section class="tarjeta"><h2>Cómo quedó</h2>${galeria(p.entrega.map((f) => f.id))}</section>`}
 

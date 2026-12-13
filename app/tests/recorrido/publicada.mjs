@@ -1,6 +1,6 @@
 // La versión compilada, servida como en línea: direcciones, encabezados y, sobre todo, abrirla sin señal.
 // Antes: `npm run probar-publicada` (levanta los emuladores y el sitio en el puerto 5180).
-import { correr, entrarInvitado, foto, hasta, igual, leer, ok, telefono, tocar } from './ayuda.mjs'
+import { correr, entrarInvitado, foto, hasta, igual, leer, ok, saltear, telefono, tocar } from './ayuda.mjs'
 const SITIO = process.env.BASE ?? 'http://127.0.0.1:5180'
 
 await correr('publicada', async () => {
@@ -28,7 +28,7 @@ await correr('publicada', async () => {
   await p.context().setOffline(true); await p.reload(); await p.getByText('Todavía no hay trabajos').waitFor(); ok('abre sin señal'); await foto(p, 'publicada-sin-senial')
   await tocar(p, 'Nueva orden'); await p.getByLabel('Teléfono del cliente').fill('2644999999'); await p.getByLabel('Nombre').fill('Sin Señal'); await p.getByLabel('Marca').fill('Motorola'); await p.getByLabel('Modelo').fill('G54')
   await tocar(p, 'Sacar fotos'); await p.waitForTimeout(700); await p.getByRole('button', { name: /^Sacar foto:/ }).click(); await p.waitForTimeout(400); await tocar(p, /^Listo/); await p.locator('.grilla-fotos img').first().waitFor()
-  await tocar(p, 'Guardar orden'); await p.getByRole('heading', { name: 'Cómo entró' }).waitFor(); await tocar(p, 'Después'); await p.getByText('Historial').waitFor()
+  await tocar(p, 'Guardar orden'); await p.getByRole('heading', { name: 'Cómo entró' }).waitFor(); await saltear(p); await p.getByText('Historial').waitFor()
   await p.reload(); await p.getByText('Historial').waitFor(); await p.getByText('Motorola G54').first().waitFor(); ok('la orden cargada sin señal sigue al cerrar y abrir')
   for (const [ruta, texto] of [['/app/clientes', 'Clientes'], ['/app/mas', 'Descargar mis datos'], ['/app/mas/mensajes', 'Listo para retirar'], ['/app/mas/plan', 'Precios por mes']]) { await p.goto(SITIO + ruta); await p.getByText(texto).first().waitFor() }
   ok('abre las demás pantallas sin señal'); igual((await leer(`talleres/${tid}/ordenes`)).length, 0, 'todavía no llegó nada')

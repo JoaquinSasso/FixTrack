@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run src",
-    "test:reglas": "firebase emulators:exec --project demo-taller --only firestore,auth \"vitest run tests/reglas\"",
+    "test:reglas": "firebase emulators:exec --config firebase.pruebas.json --project demo-taller --only firestore,auth \"vitest run tests/reglas\"",
+    "pruebas": "firebase emulators:exec --config firebase.pruebas.json --project demo-taller \"node scripts/recorridos.mjs\"",
     "emuladores": "firebase emulators:start --project demo-taller --only firestore,auth",
     "probar-publicada": "vite build --mode emuladores && firebase emulators:start --project demo-taller"
   },

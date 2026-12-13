@@ -1,25 +1,28 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Camera, ChevronRight, FileText, Link2, Lock, MessageCircle, Mic, MoreVertical, Phone, StickyNote, X } from 'lucide-react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Camera, ChevronRight, FileText, Link2, Lock, MessageCircle, Mic, MoreVertical, Phone, QrCode, StickyNote, X } from 'lucide-react'
 import { useTaller } from '../datos/sesion'
 import { useOrden } from '../datos/vivo'
 import {
-  anotar, anular, asignar, cambiarEstado, controlLegible, decidirPresupuesto, editar, marcarAvisado, milis, useDinero, useEventos,
+  aceptoEnTaller, anotar, anular, asignar, cambiarEstado, controlLegible, decidirPresupuesto, editar, marcarAvisado, milis, useDinero, useEventos,
 } from '../datos/ordenes'
 import { sacarYGuardar, useFotos } from '../datos/fotos'
 import { avisar, registrarError } from '../datos/avisador'
 import { Campo, Cargando, Encabezado, EstadoVer, Hoja, Opciones, Serie, Vacio } from '../ui/piezas'
 import { Camara } from '../ui/Camara'
+import { CodigoQR } from '../ui/CodigoQR'
 import { Miniaturas, VisorFoto } from '../ui/VisorFoto'
 import { TextoDictado, sePuedeDictar } from '../ui/Dictado'
 import { abierta, avance, siguiente } from '../dominio/estados'
 import { AVISOS, linkCliente, linkWhatsapp, mensaje } from '../dominio/mensajes'
 import { RUBROS } from '../dominio/rubros'
 import { cuando, dia, fecha, fechaLarga, plata, telefono, tituloEquipo, verSerie, verTelefono, caracteristica } from '../dominio/texto'
+import { proximoService } from '../dominio/service'
 import { Entregar } from './Entregar'
+import { Versiones } from './Versiones'
 import type { Aviso, Estado, Evento, Foto, Orden } from '../dominio/tipos'
 
-type Panel = 'estado' | 'nota' | 'dictar' | 'responsable' | 'mas' | 'entregar' | 'editar' | 'anular' | 'rechazo' | null
+type Panel = 'estado' | 'nota' | 'dictar' | 'responsable' | 'mas' | 'entregar' | 'editar' | 'anular' | 'rechazo' | 'versiones' | 'codigo' | null
 
 export function PantallaOrden({ enPanel }: { enPanel?: boolean }) {
   const { oid = '' } = useParams()
@@ -37,13 +40,14 @@ function Detalle({ o, enPanel }: { o: Orden; enPanel?: boolean }) {
   const fotos = useFotos(tid, o.id)
   const eventos = useEventos(tid, o.id)
   const dinero = useDinero(tid, o.id, vePrecios)
-  const [panel, setPanel] = useState<Panel>(null)
+  const pedido = useLocation().state as { codigo?: boolean } | null
+  const [panel, setPanel] = useState<Panel>(pedido?.codigo ? 'codigo' : null)
   const [camara, setCamara] = useState(false)
   const [ver, setVer] = useState<string | null>(null)
   const sig = siguiente(o.estado)
   const etapa: Foto['etapa'] = o.estado === 'listo' || o.estado === 'entregado' ? 'entrega' : 'trabajo'
   const sellado = !!o.ingreso.selladoEn
-  const cerrar = () => setPanel(null)
+  const cerrar = () => { setPanel(null); if (pedido?.codigo) ir('.', { replace: true, state: null }) }
   const tel = o.cliente.telefono
 
   const avanzar = () => {
@@ -97,8 +101,8 @@ function Detalle({ o, enPanel }: { o: Orden; enPanel?: boolean }) {
 
       {o.aviso && tel && !vencido && (
         <section className="aviso" aria-label="Aviso pendiente">
-          <p className="fuerte">{{ recibido: `Mandale a ${o.cliente.nombre.split(' ')[0]} el comprobante con las fotos.`, presupuesto: 'Falta mandarle el presupuesto.', demora: 'Falta avisarle de la demora.', listo: 'Falta avisarle que está listo.', entregado: 'Falta mandarle la constancia.' }[o.aviso]}</p>
-          {o.aviso === 'recibido' && !sellado && <p className="chico">Antes conviene <Link to={`/orden/${o.id}/ingreso`}>cerrar el ingreso</Link>, así ve las fotos.</p>}
+          <p className="fuerte">{{ recibido: `Mandale a ${o.cliente.nombre.split(' ')[0]} el comprobante${o.fotos ? ' con las fotos' : ''}.`, presupuesto: 'Falta mandarle el presupuesto.', demora: 'Falta avisarle de la demora.', listo: 'Falta avisarle que está listo.', entregado: 'Falta mandarle la constancia.' }[o.aviso]}</p>
+          {o.aviso === 'recibido' && !sellado && !o.sinControl && <p className="chico">Antes conviene <Link to={`/orden/${o.id}/ingreso`}>cerrar el ingreso</Link>, así ve cómo entró.</p>}
           <div className="fila envuelve">
             <button className="boton lleno crece" onClick={() => abrirWhatsapp(o.aviso)}><MessageCircle size={20} />{AVISOS[o.aviso].boton}</button>
             <button className="boton limpio" onClick={() => editar(q, o, { aviso: null }, 'Marcó el aviso como hecho', undefined, 'aviso')}>Ya le avisé</button>
@@ -120,6 +124,10 @@ function Detalle({ o, enPanel }: { o: Orden; enPanel?: boolean }) {
           <button className="fila dato" onClick={() => ir(`/orden/${o.id}/presupuesto`)} disabled={vencido && !total}><span className="suave">Presupuesto</span>
             <span className="fuerte crece num">{total ? plata(total) : dinero === undefined ? '' : 'Hacer'}{o.presupuesto.estado !== 'no' && <span className="chico suave"> {{ enviado: 'esperando respuesta', aprobado: 'aprobado', rechazado: 'no aprobado' }[o.presupuesto.estado]}</span>}</span><ChevronRight size={20} /></button>
         )}
+        {vePrecios && (o.presupuesto.version > 1 || (o.presupuesto.version === 1 && !abierta(o.estado))) && (
+          <button className="fila dato" onClick={() => setPanel('versiones')}><span className="suave">Presupuestos</span><span className="fuerte crece num">{o.presupuesto.version === 1 ? 'Ver el que se mandó' : `Ver las ${o.presupuesto.version} versiones`}</span><ChevronRight size={20} /></button>
+        )}
+        {o.estado === 'entregado' && o.proximoService && <div className="fila dato"><span className="suave">Próximo service</span><span className="fuerte crece num">{proximoService(o.proximoService)}</span></div>}
         {vePrecios && o.estado === 'entregado' && dinero && <div className="fila dato"><span className="suave">Cobrado</span><span className="fuerte crece num">{plata(dinero.cobrado ?? 0)}{dinero.medio && ` · ${dinero.medio}`}{!!dinero.debe && <span className="atrasado"> · debe {plata(dinero.debe)}</span>}</span></div>}
         {o.presupuesto.estado === 'rechazado' && <p className="aviso ambar">El cliente no aprobó el presupuesto{o.rechazo ? `: «${o.rechazo}»` : '.'}</p>}
         {o.estado === 'presupuestado' && !vencido && <button className="boton limpio" onClick={() => setPanel('rechazo')}>No aprobó</button>}
@@ -133,15 +141,19 @@ function Detalle({ o, enPanel }: { o: Orden; enPanel?: boolean }) {
         </section>
       )}
 
-      <section className="tarjeta" aria-label="Ingreso">
+      {(sellado || !taller.ajustes.sinControl || !!fotos?.some((f) => f.etapa === 'ingreso')) && <section className="tarjeta" aria-label="Ingreso">
         <div className="fila"><h2 className="crece">Cómo entró</h2>{sellado && <span className="chico fila" style={{ gap: 5, color: 'var(--verde)', fontWeight: 650 }}><Lock size={15} />Cerrado</span>}</div>
         {!!fotos?.some((f) => f.etapa === 'ingreso') && <Miniaturas fotos={fotos.filter((f) => f.etapa === 'ingreso')} abrir={setVer} />}
         {sellado ? <>
           <ResumenIngreso o={o} />
-          {o.conforme ? <p className={o.conforme.valor === 'conforme' ? 'aviso verde' : 'aviso ambar'}>{o.conforme.valor === 'conforme' ? `${o.conforme.nombre || 'El cliente'} dio el conforme` : `${o.conforme.nombre || 'El cliente'} observó: «${o.conforme.texto}»`} <span className="chico num">({cuando(milis(o.conforme.en))})</span></p>
+          {o.conforme ? <p className={o.conforme.valor === 'conforme' ? 'aviso verde' : 'aviso ambar'}>{o.conforme.valor === 'conforme' ? o.conforme.anotadoPor ? `${o.conforme.nombre || 'El cliente'} lo vio en el taller y estuvo de acuerdo. Lo anotó ${o.conforme.anotadoPor}` : `${o.conforme.nombre || 'El cliente'} dio el conforme` : `${o.conforme.nombre || 'El cliente'} observó: «${o.conforme.texto}»`} <span className="chico num">({cuando(milis(o.conforme.en))})</span></p>
             : <p className="suave chico">El cliente todavía no dio el conforme.</p>}
-        </> : abierta(o.estado) && !vencido && <button className="boton" onClick={() => ir(`/orden/${o.id}/ingreso`)}>Completar y cerrar el ingreso</button>}
-      </section>
+          {!o.conforme && abierta(o.estado) && !vencido && <button className="boton" onClick={() => setPanel('codigo')}><QrCode size={20} />Está acá: mostrarle el código</button>}
+        </> : o.sinControl ? <>
+          <p className="suave">Se siguió sin hacer el control de ingreso.</p>
+          {abierta(o.estado) && !vencido && !taller.ajustes.sinControl && <button className="boton limpio" style={{ alignSelf: 'flex-start' }} onClick={() => ir(`/orden/${o.id}/ingreso`)}>Hacerlo ahora</button>}
+        </> : abierta(o.estado) && !vencido && !taller.ajustes.sinControl && <button className="boton" onClick={() => ir(`/orden/${o.id}/ingreso`)}>Completar y cerrar el ingreso</button>}
+      </section>}
 
       <Historial eventos={eventos} fotos={fotos} abrir={setVer} />
 
@@ -158,6 +170,20 @@ function Detalle({ o, enPanel }: { o: Orden; enPanel?: boolean }) {
         else cambiarEstado(q, o, e)
       }} />}
       {(panel === 'nota' || panel === 'dictar') && <Nota cerrar={cerrar} guardar={(t, d) => { anotar(q, o, t, d); avisar('Quedó anotado') }} />}
+      {panel === 'versiones' && <Versiones o={o} eventos={eventos ?? []} cerrar={cerrar} />}
+      {panel === 'codigo' && (
+        <Hoja titulo={o.conforme ? 'Listo' : 'Que lo mire en su teléfono'} cerrar={cerrar}>
+          {o.conforme ? <>
+            <p className={`aviso ${o.conforme.valor === 'conforme' ? 'verde' : 'ambar'}`}>{o.conforme.valor === 'conforme' ? `${o.conforme.nombre || 'El cliente'} dio el conforme.` : `${o.conforme.nombre || 'El cliente'} observó: «${o.conforme.texto}»`}</p>
+            <button className="boton lleno grande" onClick={cerrar}>Seguir</button>
+          </> : <>
+            <p>{o.cliente.nombre.split(' ')[0]} apunta la cámara acá, ve cómo quedó anotado el ingreso y toca «Está todo bien».</p>
+            <CodigoQR texto={linkCliente(o.token)} />
+            <button className="boton" onClick={() => { aceptoEnTaller(q, o); avisar('Quedó anotado'); cerrar() }}>No tiene el teléfono: lo vio acá y está de acuerdo</button>
+            <p className="suave chico">En ese caso queda anotado que lo dijo y quién lo anotó. Vale más cuando lo confirma desde su teléfono.</p>
+          </>}
+        </Hoja>
+      )}
       {panel === 'responsable' && <Responsable o={o} cerrar={cerrar} />}
       {panel === 'entregar' && <Entregar o={o} dinero={dinero ?? null} cerrar={cerrar} />}
       {panel === 'editar' && <EditarDatos o={o} cerrar={cerrar} />}

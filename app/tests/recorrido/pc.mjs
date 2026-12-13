@@ -1,13 +1,13 @@
 // Tablero de PC: arrastrar, abrir el detalle al costado, buscar y filtrar. Y el resto de las pantallas.
-import { BASE, cargarOrden, correr, crearTaller, foto, hasta, igual, leer, limpio, ok, telefono, tocar } from './ayuda.mjs'
+import { BASE, cargarOrden, correr, crearTaller, foto, hasta, igual, leer, limpio, ok, saltear, telefono, tocar } from './ayuda.mjs'
 
 await correr('pc', async () => {
   const p = await telefono('pc', { pc: true }); await crearTaller(p, { correo: 'pc@taller.test', nombre: 'Taller El Cruce', persona: 'Roberto' })
   const tid = (await leer('talleres'))[0].id; await foto(p, 'pc-vacio')
-  await cargarOrden(p, { tel: '2644111111', nombre: 'Ana Romero', patente: 'AA111AA', modelo: 'Cronos' }); await foto(p, 'pc-ingreso'); await tocar(p, 'Después')
+  await cargarOrden(p, { tel: '2644111111', nombre: 'Ana Romero', patente: 'AA111AA', modelo: 'Cronos' }); await foto(p, 'pc-ingreso'); await saltear(p)
   await p.getByRole('heading', { name: 'Orden 1' }).waitFor()
-  await cargarOrden(p, { tel: '2644222222', nombre: 'Beto Díaz', patente: 'BB222BB', marca: 'Ford', modelo: 'Ka' }); await tocar(p, 'Después')
-  await cargarOrden(p, { tel: '2644333333', nombre: 'Caro Paz', patente: 'CC333CC', marca: 'Renault', modelo: 'Clio' }); await tocar(p, 'Después')
+  await cargarOrden(p, { tel: '2644222222', nombre: 'Beto Díaz', patente: 'BB222BB', marca: 'Ford', modelo: 'Ka' }); await saltear(p)
+  await cargarOrden(p, { tel: '2644333333', nombre: 'Caro Paz', patente: 'CC333CC', marca: 'Renault', modelo: 'Clio' }); await saltear(p)
   await p.getByRole('heading', { name: 'Orden 3' }).waitFor(); await foto(p, 'pc-panel')
   await tocar(p, 'Cerrar el detalle'); const col = (n) => p.getByRole('region', { name: n, exact: true }); const estado = async (n) => (await leer(`talleres/${tid}/ordenes`)).find((o) => o.cliente.nombre === n).estado
   await col('Recibido').getByText('Caro Paz').waitFor(); igual(await col('Recibido').locator('.orden').count(), 3, 'tres en Recibido')
@@ -28,7 +28,7 @@ await correr('pc', async () => {
   await p.getByRole('link', { name: 'Beto Díaz' }).click(); await p.getByText('Debe $35.000').waitFor(); ok('la deuda está en la ficha del cliente'); await foto(p, 'pc-cliente')
   await p.getByRole('button', { name: /Ford Ka/ }).first().click(); await p.getByText('Próximo service').waitFor(); await foto(p, 'pc-vehiculo')
   await p.locator('.pie').getByRole('button', { name: 'Nueva orden' }).click(); await p.getByText('Ya vino una vez').waitFor(); await p.getByLabel('Vuelve por garantía').check(); igual(await p.getByLabel('Nombre').inputValue(), 'Beto Díaz', 'trae al cliente solo'); await foto(p, 'pc-garantia')
-  await tocar(p, 'Guardar orden'); await tocar(p, 'Después'); await p.getByRole('link', { name: /Volvió por garantía/ }).waitFor(); ok('la orden nueva queda atada a la anterior')
+  await tocar(p, 'Guardar orden'); await saltear(p); await p.getByRole('link', { name: /Volvió por garantía/ }).waitFor(); ok('la orden nueva queda atada a la anterior')
 
   console.log('Clientes, números y ajustes')
   await p.goto(`${BASE}/app/clientes`); await p.getByLabel('Buscar clientes').fill('caro'); await p.waitForTimeout(700); igual(await p.locator('.lista .renglon').count(), 1, 'buscar cliente por nombre')

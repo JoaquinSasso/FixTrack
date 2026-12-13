@@ -50,7 +50,7 @@ await correr('equipo', async () => {
   igual(dina.filter((o) => o.ingreso.selladoEn).length, 1, 'el ingreso cerrado sin señal quedó cerrado'); igual(dina.map((o) => o.fotos).sort().join(), '0,2', 'llegaron las dos fotos')
 
   console.log('Lo último que se escribe no se pierde')
-  await t2.getByLabel('Kilómetros').fill('77123'); await tocar(t2, 'Después')
+  await t2.getByLabel('Kilómetros').fill('77123'); await tocar(t2, 'Volver')
   await hasta(async () => (await leer(`talleres/${tid}/ordenes`)).some((o) => o.ingreso.km === '77123'), 'los kilómetros escritos justo antes de salir'); ok('se guarda al salir de la pantalla')
 
   console.log('Baja y vuelta')

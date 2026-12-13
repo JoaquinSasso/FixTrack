@@ -12,7 +12,7 @@ import type { Aviso, Orden } from '../dominio/tipos'
 export function DatosTaller() {
   const { taller, tid, yo, vencido } = useTaller()
   const base = RUBROS[taller.rubro].condiciones
-  const [d, setD] = useState({ nombre: taller.nombre, telefono: verTelefono(taller.telefono), direccion: taller.direccion ?? '', condiciones: taller.condiciones || base, precios: taller.ajustes.tecnicoVePrecios })
+  const [d, setD] = useState({ nombre: taller.nombre, telefono: verTelefono(taller.telefono), direccion: taller.direccion ?? '', condiciones: taller.condiciones || base, precios: taller.ajustes.tecnicoVePrecios, control: !taller.ajustes.sinControl })
   const [mal, setMal] = useState<string | null>(null)
   const poner = (c: Partial<typeof d>) => setD({ ...d, ...c })
   if (yo.rol !== 'duenio') return <Navigate to="/mas" replace />
@@ -20,7 +20,7 @@ export function DatosTaller() {
     const t = telefono(d.telefono)
     if (!t) { setMal('Escribilo con la característica.'); return }
     setMal(null)
-    guardarTaller(tid, { nombre: d.nombre.trim(), telefono: t, direccion: d.direccion.trim(), condiciones: d.condiciones.trim(), 'ajustes.tecnicoVePrecios': d.precios })
+    guardarTaller(tid, { nombre: d.nombre.trim(), telefono: t, direccion: d.direccion.trim(), condiciones: d.condiciones.trim(), 'ajustes.tecnicoVePrecios': d.precios, 'ajustes.sinControl': !d.control })
     avisar('Guardado')
   }
   return (
@@ -31,6 +31,8 @@ export function DatosTaller() {
       <Campo rotulo="Dirección"><input className="entrada" maxLength={120} value={d.direccion} onChange={(e) => poner({ direccion: e.target.value })} /></Campo>
       <label className="tarjeta fila" style={{ flexDirection: 'row', alignItems: 'flex-start' }}><input type="checkbox" className="tilde" checked={d.precios} onChange={(e) => poner({ precios: e.target.checked })} />
         <span><span className="fuerte">Los técnicos ven los precios</span><br /><span className="suave chico">Si está apagado, no ven presupuestos ni cobros en la app. Igual podrían ver el presupuesto si abren el link del cliente.</span></span></label>
+      <label className="tarjeta fila" style={{ flexDirection: 'row', alignItems: 'flex-start' }}><input type="checkbox" className="tilde" checked={d.control} onChange={(e) => poner({ control: e.target.checked })} />
+        <span><span className="fuerte">Hacer el control de ingreso</span><br /><span className="suave chico">{d.control ? 'Recomendado: es tu respaldo si hay un reclamo. Igual se puede saltear en cada orden.' : 'Al guardar una orden vas derecho al trabajo. Si sacás fotos al cargarla, quedan fijas con fecha y hora y el cliente las ve. Sin fotos ni control es difícil demostrar cómo entró.'}</span></span></label>
       <Campo rotulo="Condiciones" ayuda="Salen en el link del cliente y en el PDF. Es un texto de base: si podés, hacelo revisar por un abogado."><textarea className="entrada" rows={8} maxLength={3000} value={d.condiciones} onChange={(e) => poner({ condiciones: e.target.value })} /></Campo>
       <div className="pie"><button className="boton lleno grande" disabled={vencido || !d.nombre.trim()} onClick={guardar}>Guardar</button></div>
     </main>

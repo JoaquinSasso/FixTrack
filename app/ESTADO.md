@@ -15,13 +15,17 @@ Para ver la versión compilada tal como va a estar en línea, en lugar de los pa
 ## Pruebas
 
 - `npm test`: la lógica, 23 pruebas.
-- `npm run test:reglas`: los permisos, 26 pruebas. Levanta su propio emulador. Si ya hay uno corriendo: `npx vitest run tests/reglas`. Borra los datos locales.
-- `node tests/recorrido/ALGO.mjs`: usa la app en Chrome y deja capturas en `capturas/`. Con `BASE=http://127.0.0.1:5180` corre sobre la versión compilada.
+- `npm run test:reglas`: los permisos, 26 pruebas.
+- `npm run pruebas`: usa la app en Chrome y deja capturas en `capturas/`. Uno solo: `SOLO=pc npm run pruebas`.
+
+Las dos últimas levantan su propio emulador en otros puertos (8280, 9299 y 5299): no tocan lo que cargaste en `npm run emuladores`.
+
   - `basico`: una orden de punta a punta, con el cliente y el PDF.
-  - `equipo`: varios teléfonos, invitaciones, sin señal, bajas y cambio de taller. Solo con `npm run dev`.
+  - `control`: saltear o apagar el control, código para el conforme, versiones del presupuesto, services y tablero en pantallas chicas.
+  - `equipo`: varios teléfonos, invitaciones, sin señal, bajas y cambio de taller.
   - `demo`: panel propio, demo, «Quedármela» y vencimiento, en los dos rubros.
   - `pc`: tablero, deuda, garantía, números, mensajes, planilla y salir.
-  - `publicada`: direcciones, encabezados y abrir sin señal. Solo con `npm run probar-publicada`.
+  - `publicada`: direcciones, encabezados y abrir sin señal. Aparte, con `npm run probar-publicada` corriendo: `BASE=http://127.0.0.1:5180 PUERTO_DATOS=8180 PUERTO_CUENTAS=9199 node tests/recorrido/publicada.mjs`. Borra los datos cargados ahí.
 
 En Windows el emulador puede dejar un `java.exe` abierto que ocupa el puerto 8180.
 
@@ -54,10 +58,12 @@ El `firebase.json` de la raíz del repositorio es de la app anterior: publicar s
 - Plan gratuito de Firebase hasta los pilotos: sin Storage ni Cloud Functions. Las fotos van en Firestore.
 - Se cobra por taller. Sin facturación electrónica y sin API de WhatsApp: solo links que se abren con un toque.
 - Proyecto limpio, sin migrar datos. La app anterior ya está sacada de línea.
+- El control de ingreso es opcional: se saltea en cada orden, con advertencia, o se apaga en Datos del taller. Si hay fotos, quedan fijas igual.
+- Sin firma dibujada: el cliente da el conforme desde su teléfono (link o código en pantalla). Si no tiene teléfono, queda anotado quién del taller lo registró.
 - Se empieza por talleres mecánicos (provisorio).
 
 ## Imágenes de las páginas
 
-`node scripts/capturas-ventas.mjs` rehace las pantallas de `public/ventas/` (borra los datos locales). `node scripts/compartir.mjs` rehace las dos que muestra WhatsApp al mandar un link.
+`SOLO=../../scripts/capturas-ventas npm run pruebas` rehace las pantallas de `public/ventas/`. `node scripts/compartir.mjs` rehace las dos que muestra WhatsApp al mandar un link.
 
 Informe completo: https://claude.ai/artifact/W7JB83eEngbGZ36EEheX3M

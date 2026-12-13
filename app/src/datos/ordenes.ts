@@ -11,7 +11,7 @@ import { RUBROS } from '../dominio/rubros'
 import { AVISOS } from '../dominio/mensajes'
 import { codigoCorto, limpiarSerie, secreto, sinTildes, tituloEquipo, verSerie } from '../dominio/texto'
 import type {
-  Aviso, Dinero, Estado, Evento, Foto, Ingreso, Miembro, Orden, Publico, Respuesta, Taller, TipoEvento,
+  Aviso, Dinero, Estado, Evento, Foto, Ingreso, Miembro, Orden, ProximoService, Publico, Respuesta, Taller, TipoEvento, VersionPresupuesto,
 } from '../dominio/tipos'
 
 export interface Quien { taller: Taller; yo: Miembro }
@@ -64,6 +64,7 @@ export function datosPublicos(q: Quien, o: Orden): Omit<Publico, 'actualizado'> 
     estado: o.estado, pasos: [{ estado: 'recibido', en: Date.now() }],
     ingreso: { selladoEn: null, control: [], notas: '', fotos: [] }, entrega: [], presupuesto: null,
     condiciones: t.condiciones || RUBROS[t.rubro].condiciones,
+    ...(o.sinControl ? { sinControl: true } : {}),
   }
 }
 
@@ -83,6 +84,7 @@ export function crearOrden(q: Quien, n: NuevaOrden): Orden {
     ingreso: { control: {}, km: n.km ?? '', notas: '', selladoEn: null },
     conforme: null, presupuesto: { estado: 'no', version: 0, en: null }, aviso: 'recibido', token: secreto(),
     garantiaDe: n.garantiaDe ?? null, fotos: 0,
+    ...(q.taller.ajustes?.sinControl ? { sinControl: true } : {}),
   }
   lote.set(ref, { ...datos, creadaEn: serverTimestamp(), estadoEn: serverTimestamp() })
   lote.set(doc(db, 'talleres', tid, 'clientes', cid), {
@@ -198,24 +200,40 @@ export function controlLegible(q: Quien, ingreso: Ingreso): [string, string][] {
   return r
 }
 
-export function sellarIngreso(q: Quien, o: Orden, ingreso: Ingreso, fotos: Foto[]) {
+type FotoSellada = Pick<Foto, 'id' | 'etapa' | 'lugar' | 'nota' | 'marcas'>
+export function sellarIngreso(q: Quien, o: Orden, ingreso: Ingreso, fotos: FotoSellada[], sinControl = false) {
   const lote = writeBatch(db)
   const final = { ...ingreso, selladoEn: serverTimestamp(), selladoPor: q.yo.nombre }
-  const firmado = !!ingreso.firma
   lote.update(refOrden(q.taller.id, o.id), {
-    ingreso: final,
-    ...(firmado ? { conforme: { valor: 'conforme', nombre: ingreso.firmante ?? o.cliente.nombre, texto: 'Firmó en el taller', en: serverTimestamp() } } : {}),
+    ingreso: final, sinControl,
   })
   lote.update(refPublico(o.token), {
     ingreso: {
       selladoEn: serverTimestamp(), control: controlLegible(q, ingreso).map(([c, v]) => ({ c, v })), notas: ingreso.notas,
       fotos: fotos.filter((f) => f.etapa === 'ingreso').map((f) => ({ id: f.id, lugar: f.lugar, nota: f.nota, marcas: f.marcas })),
     },
-    ...(firmado ? { conforme: true } : {}),
-    actualizado: serverTimestamp(),
+    sinControl, actualizado: serverTimestamp(),
   })
-  const testigo = evento(lote, q, o.id, 'sello', firmado ? `Cerró el ingreso con la firma de ${ingreso.firmante || o.cliente.nombre}` : 'Cerró el ingreso')
+  const testigo = evento(lote, q, o.id, 'sello', sinControl ? 'Dejó fijas las fotos del ingreso, sin hacer el control' : 'Cerró el ingreso')
   guardar(lote.commit(), 'sellar ingreso', 'No se pudo cerrar el ingreso.', testigo)
+}
+
+/** Sin fotos, el control se puede hacer más tarde. Con fotos, quedan fijas para que sirvan de respaldo. */
+export function saltearControl(q: Quien, o: Orden, ingreso: Ingreso, fotos: Foto[]) {
+  if (fotos.some((f) => f.etapa === 'ingreso')) { sellarIngreso(q, o, ingreso, fotos, true); return }
+  const lote = writeBatch(db)
+  lote.update(refOrden(q.taller.id, o.id), { sinControl: true, ingreso: { ...ingreso, selladoEn: null } })
+  lote.update(refPublico(o.token), { sinControl: true, actualizado: serverTimestamp() })
+  const testigo = evento(lote, q, o.id, 'sello', 'Siguió sin hacer el control de ingreso')
+  guardar(lote.commit(), 'saltear control', undefined, testigo)
+}
+
+/** El cliente lo dijo en el mostrador. No toca su link: desde ahí puede confirmarlo o hacer una observación. */
+export function aceptoEnTaller(q: Quien, o: Orden) {
+  const lote = writeBatch(db)
+  lote.update(refOrden(q.taller.id, o.id), { conforme: { valor: 'conforme', nombre: o.cliente.nombre, texto: '', en: serverTimestamp(), anotadoPor: q.yo.nombre } })
+  const testigo = evento(lote, q, o.id, 'sello', `Anotó que ${o.cliente.nombre} vio el ingreso en el taller y estuvo de acuerdo`)
+  guardar(lote.commit(), 'conforme en el taller', undefined, testigo)
 }
 
 // ---------- Presupuesto y cobro ----------
@@ -248,12 +266,13 @@ export function decidirPresupuesto(q: Quien, o: Orden, aprobado: boolean, motivo
   ponerEstado(lote, q, o, aprobado ? 'aprobado' : 'listo',
     { 'presupuesto.estado': estado, ...(aprobado ? {} : { rechazo: motivo, aviso: null }) },
     o.presupuesto.version ? { 'presupuesto.estado': estado } : {})
-  const testigo = evento(lote, q, o.id, 'presupuesto', aprobado ? 'Anotó que el cliente aprobó' : `Anotó que el cliente no aprobó${motivo ? `: ${motivo}` : ''}`)
+  const testigo = evento(lote, q, o.id, 'presupuesto', aprobado ? 'Anotó que el cliente aprobó' : `Anotó que el cliente no aprobó${motivo ? `: ${motivo}` : ''}`,
+    { version: o.presupuesto.version, aprobo: aprobado })
   contar(q.taller.id, aprobado ? { aprobados: 1 } : { rechazados: 1 }, lote)
   guardar(lote.commit(), 'decidir presupuesto', undefined, testigo)
 }
 
-export interface Entrega { cobrado?: number; medio?: string; debe?: number; garantiaDias: number; proximoService?: { fecha?: string; km?: string } | null }
+export interface Entrega { cobrado?: number; medio?: string; debe?: number; garantiaDias: number; proximoService?: ProximoService | null }
 export function entregar(q: Quien, o: Orden, e: Entrega, vePrecios: boolean) {
   const lote = writeBatch(db)
   const garantia = e.garantiaDias ? `${e.garantiaDias} días de garantía` : 'Sin garantía'
@@ -261,7 +280,8 @@ export function entregar(q: Quien, o: Orden, e: Entrega, vePrecios: boolean) {
   if (vePrecios) {
     lote.set(refDinero(q.taller.id, o.id), { cobrado: e.cobrado ?? 0, medio: e.medio ?? '', debe: e.debe ?? 0, cobradoEn: serverTimestamp() }, { merge: true })
   }
-  if (e.proximoService) lote.set(doc(db, 'talleres', q.taller.id, 'equipos', o.equipo.id), { proximoService: e.proximoService }, { merge: true })
+  // Si vino por el service, el aviso anterior ya se cumplió aunque no se anote el que sigue.
+  if (e.proximoService || o.fallas.includes('Service')) lote.set(doc(db, 'talleres', q.taller.id, 'equipos', o.equipo.id), { proximoService: e.proximoService ?? null }, { merge: true })
   const testigo = evento(lote, q, o.id, 'estado', `Entregó. ${garantia}`)
   contar(q.taller.id, { entregadas: 1 }, lote)
   guardar(lote.commit(), 'entregar', 'No se pudo registrar la entrega.', testigo)
@@ -284,7 +304,7 @@ export function aplicarRespuesta(q: Quien, o: Orden, r: Respuesta) {
     const pub = { 'presupuesto.estado': r.valor }
     if (o.estado === 'presupuestado' && r.version === o.presupuesto.version) ponerEstado(lote, q, o, si ? 'aprobado' : 'presupuestado', cambios, pub)
     else lote.update(refOrden(q.taller.id, o.id), r.version === o.presupuesto.version ? cambios : { estado: o.estado })
-    evento(lote, q, o.id, 'cliente', si ? 'Aprobó el presupuesto desde su teléfono' : `No aprobó el presupuesto${r.texto ? `: ${r.texto}` : ''}`, quien, id)
+    evento(lote, q, o.id, 'cliente', si ? 'Aprobó el presupuesto desde su teléfono' : `No aprobó el presupuesto${r.texto ? `: ${r.texto}` : ''}`, { ...quien, version: r.version, aprobo: si }, id)
     contar(q.taller.id, si ? { aprobados: 1 } : { rechazados: 1 }, lote)
   }
   return lote.commit()
@@ -299,6 +319,8 @@ export const ordenesDe = async (tid: string, campo: 'equipo.id' | 'cliente.id', 
 
 export const sumarFoto = (lote: WriteBatch, tid: string, o: Orden, portada?: string) =>
   lote.update(refOrden(tid, o.id), { fotos: increment(1), ...(portada ? { portada } : {}) })
+export const ponerService = (tid: string, eid: string, proximoService: ProximoService | null) =>
+  guardar(updateDoc(doc(db, 'talleres', tid, 'equipos', eid), { proximoService }), 'service')
 export const editarCliente = (tid: string, id: string, c: Record<string, unknown>) =>
   guardar(updateDoc(doc(db, 'talleres', tid, 'clientes', id), c), 'cliente')
 
@@ -318,4 +340,13 @@ export function useDinero(tid: string, oid: string, puede: boolean): Dinero | nu
     return onSnapshot(refDinero(tid, oid), (x) => setD(x.exists() ? (x.data() as Dinero) : null), () => setD(null))
   }, [tid, oid, puede])
   return d
+}
+
+/** Los presupuestos que se le mandaron al cliente, del último al primero. */
+export function useVersiones(tid: string, oid: string): VersionPresupuesto[] | null {
+  const [l, setL] = useState<VersionPresupuesto[] | null>(null)
+  useEffect(() => onSnapshot(collection(db, 'talleres', tid, 'ordenes', oid, 'dinero'), (s) =>
+    setL(s.docs.filter((d) => /^v\d+$/.test(d.id)).map((d) => ({ ...d.data({ serverTimestamps: 'estimate' }), version: Number(d.id.slice(1)) }) as VersionPresupuesto).sort((a, b) => b.version - a.version)),
+  (e) => { registrarError(e, 'versiones'); setL([]) }), [tid, oid])
+  return l
 }
