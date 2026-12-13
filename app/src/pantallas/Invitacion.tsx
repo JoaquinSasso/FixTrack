@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ROLES, aceptar, leerInvitacion, type Invitacion as Inv } from '../datos/equipo'
+import { ROLES, aceptar, leerInvitacion, retomarInvitacion, type Invitacion as Inv } from '../datos/equipo'
 import { auth } from '../datos/firebase'
 import { explicar } from '../datos/errores-auth'
 import { registrarError } from '../datos/avisador'
 import { useSesion } from '../datos/sesion'
-import { Campo, Cargando } from '../ui/piezas'
+import { Campo, Cargando, SiTarda } from '../ui/piezas'
 import { Logo } from '../ui/Logo'
 
 export function Invitacion() {
@@ -20,8 +20,11 @@ export function Invitacion() {
 
   useEffect(() => {
     if (datos !== undefined || (s.cargando && auth.currentUser)) return
-    leerInvitacion(tid, inv).then(setDatos).catch((e) => { registrarError(e, 'invitación'); setMal(explicar(e)); setDatos(null) })
-  }, [tid, inv, s.cargando, datos])
+    leerInvitacion(tid, inv).then(async (i) => {
+      if (i && await retomarInvitacion(tid, i)) ir('/', { replace: true })
+      else setDatos(i)
+    }).catch((e) => { registrarError(e, 'invitación'); setMal(explicar(e)); setDatos(null) })
+  }, [tid, inv, s.cargando, datos, ir])
   useEffect(() => { if (yaEsta) ir('/', { replace: true }) }, [yaEsta, ir])
 
   if (datos === undefined || yaEsta) return <Cargando texto="Abriendo la invitación…" />
@@ -55,6 +58,7 @@ export function Invitacion() {
           <input className="entrada" autoFocus required maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" />
         </Campo>
         <button className="boton lleno grande" disabled={yendo || !nombre.trim()}>{yendo ? 'Entrando…' : 'Entrar'}</button>
+        {yendo && <SiTarda />}
       </form>
       {s.taller && s.tid !== tid && <p className="aviso chico">Ahora estás en {s.taller.nombre}. Si seguís, este teléfono pasa a {datos.taller}.</p>}
     </main>

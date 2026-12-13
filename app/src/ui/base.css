@@ -96,7 +96,7 @@ textarea.entrada { resize: vertical; min-height: 92px; line-height: 1.4; }
 /* Chapa patente: la Mercosur y la negra anterior a 2016 */
 .patente { display: inline-flex; align-items: center; font-weight: 750; font-size: 0.95rem; letter-spacing: 0.05em; line-height: 1; border-radius: 4px; padding: 7px 7px 4px; background: #fff; border: 1.5px solid var(--tinta); border-top: 5px solid #17479e; white-space: nowrap; }
 .patente.vieja { background: #17191d; color: #fff; border: 1.5px solid #17191d; box-shadow: inset 0 0 0 1px #c9ccd2; padding: 7px; }
-.serie-texto { font-weight: 650; font-size: 0.92rem; letter-spacing: 0.02em; }
+.serie-texto { white-space: nowrap; font-weight: 650; font-size: 0.92rem; letter-spacing: 0.02em; }
 
 /* Hojas (diálogos) */
 dialog.hoja { border: 0; padding: 0; background: var(--papel); color: inherit; width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 18px 18px 0 0; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; }
@@ -122,6 +122,7 @@ dialog.hoja::backdrop { background: rgb(15 22 40 / 0.5); }
 
 /* Mensajes */
 .carteles { position: fixed; z-index: 90; inset: auto 0 calc(84px + var(--abajo)); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 16px; pointer-events: none; }
+@media (max-width: 979px) { .carteles { bottom: calc(148px + var(--abajo)); } } /* arriba de los botones fijos */
 .cartel { pointer-events: auto; background: var(--tinta); color: #fff; border-radius: var(--radio-ch); padding: 12px 16px; display: flex; gap: 14px; align-items: center; max-width: 520px; box-shadow: 0 6px 20px rgb(20 29 51 / 0.3); }
 .cartel.error { background: var(--rojo); }
 .cartel button { border: 0; background: transparent; color: var(--talon); font-weight: 700; min-height: 32px; }

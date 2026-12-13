@@ -4,7 +4,7 @@ import { auth } from '../datos/firebase'
 import { crearTaller } from '../datos/equipo'
 import { explicar } from '../datos/errores-auth'
 import { registrarError } from '../datos/avisador'
-import { Campo, Segmentos } from '../ui/piezas'
+import { Campo, Segmentos, SiTarda } from '../ui/piezas'
 import { Logo } from '../ui/Logo'
 import { PegarInvitacion } from './Entrada'
 import { telefono } from '../dominio/texto'
@@ -47,6 +47,7 @@ export function CrearTaller() {
         <Campo rotulo="Dirección (opcional)"><input className="entrada" maxLength={120} value={direccion} onChange={(e) => setDireccion(e.target.value)} autoComplete="street-address" /></Campo>
         {mal.todo && <p className="aviso rojo" role="alert">{mal.todo}</p>}
         <button className="boton lleno grande" disabled={yendo}>{yendo ? 'Preparando…' : 'Empezar a usarlo'}</button>
+        {yendo && <SiTarda />}
       </form>
       <div className="pila junta" style={{ alignItems: 'center' }}>
         <button className="boton limpio" onClick={() => setInvitado(true)}>Me invitaron a un taller</button>

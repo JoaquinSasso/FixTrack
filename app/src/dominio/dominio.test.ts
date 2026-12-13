@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { caracteristica, codigoCorto, diaClave, leerPlata, plata, telefono, verSerie, verTelefono } from './texto'
+import { caracteristica, codigoCorto, dia, diaClave, leerPlata, plata, telefono, verSerie, verTelefono } from './texto'
 import { mensaje } from './mensajes'
 import { siguiente } from './estados'
 import type { Orden, Taller } from './tipos'
@@ -48,4 +48,10 @@ it('mensajes', () => {
   const t = { nombre: 'El Cruce', rubro: 'mecanica' } as Taller
   expect(mensaje('listo', o, t, 'L')).toBe('Hola Ana, tu Fiat Cronos ya está listo para retirar. Te esperamos en El Cruce. Más detalles: L')
   expect(mensaje('listo', o, { ...t, mensajes: { listo: 'Orden {numero} {inventado}' } }, 'L')).toBe('Orden 7 {inventado}')
+})
+
+it('a la noche sigue siendo hoy, aunque en UTC ya sea mañana', () => {
+  const alas22 = Date.parse('2026-12-14T01:00:00Z')
+  expect(dia(alas22)).toBe('2026-12-13')
+  expect(diaClave(alas22)).toBe('20261213')
 })

@@ -13,6 +13,9 @@ export const recordarTaller = (tid: string, nombre: string) =>
 
 export async function crearTaller(d: { nombre: string; rubro: Rubro; telefono: string; direccion: string; persona: string }) {
   const uid = auth.currentUser!.uid
+  // Si la vez anterior se cortó justo después de crearlo, el taller ya está.
+  const ya = await getDoc(doc(db, 'talleres', uid, 'miembros', uid))
+  if (ya.exists()) { await recordarTaller(uid, ya.data().nombre); return }
   const lote = writeBatch(db)
   lote.set(doc(db, 'talleres', uid), {
     nombre: d.nombre.trim(), rubro: d.rubro, telefono: d.telefono, direccion: d.direccion.trim(), duenioUid: uid, creado: serverTimestamp(),
@@ -51,6 +54,15 @@ export async function aceptar(tid: string, inv: string, rol: Rol, nombre: string
   lote.update(doc(db, 'talleres', tid, 'invitaciones', inv), { usadaPor: uid, usadaEn: serverTimestamp() })
   await lote.commit()
   await recordarTaller(tid, nombre.trim())
+}
+/** La aceptó esta misma persona, pero se cortó antes de terminar: entra igual. Falso si ya no es parte del taller. */
+export async function retomarInvitacion(tid: string, i: Invitacion): Promise<boolean> {
+  const uid = auth.currentUser?.uid
+  if (!uid || i.usadaPor !== uid) return false
+  const yo = await getDoc(doc(db, 'talleres', tid, 'miembros', uid))
+  if (!yo.data()?.activo) return false
+  await recordarTaller(tid, yo.data()!.nombre as string)
+  return true
 }
 export const anularInvitacion = (tid: string, inv: string) => deleteDoc(doc(db, 'talleres', tid, 'invitaciones', inv))
 

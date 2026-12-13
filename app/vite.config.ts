@@ -4,16 +4,25 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import marca from './src/marca.json' with { type: 'json' }
+import { DIAS_PRUEBA, PLANES } from './src/planes.ts'
 
 const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version
-const PAGINAS = ['index.html', 'mecanicos/index.html', 'celulares/index.html', 'terminos/index.html', 'privacidad/index.html', 'app/index.html', 's/index.html']
+const PAGINAS = ['index.html', 'mecanicos/index.html', 'celulares/index.html', 'terminos/index.html', 'privacidad/index.html', '404.html', 'app/index.html', 's/index.html']
 
-/** Pone el nombre y los datos de contacto en las páginas. */
+const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`
+/** Pone el nombre, los datos de contacto, los precios y las partes repetidas en las páginas. */
 const ponerMarca = (): Plugin => ({
   name: 'marca',
   transformIndexHtml: { order: 'pre', handler: (h) => {
-    const v: Record<string, string> = { MARCA: marca.nombre, CORTO: marca.corto, BAJADA: marca.bajada, SITIO: marca.sitio, SOPORTE: marca.soporte, CORREO: marca.correo, RESPONSABLE: marca.responsable }
-    return h.replace(/%([A-Z]+)%/g, (m, k: string) => v[k] ?? m)
+    const [taller, equipo] = PLANES.mecanica
+    const [unico] = PLANES.celulares
+    const v: Record<string, string> = {
+      MARCA: marca.nombre, CORTO: marca.corto, BAJADA: marca.bajada, SITIO: marca.sitio, SOPORTE: marca.soporte, CORREO: marca.correo, RESPONSABLE: marca.responsable,
+      TALLER: pesos(taller.precio), TALLERN: `${taller.personas}`, EQUIPO: pesos(equipo.precio), EQUIPON: `${equipo.personas}`, UNICO: pesos(unico.precio), UNICON: `${unico.personas}`, DIAS: `${DIAS_PRUEBA}`,
+      CABEZA: readFileSync('src/ventas/cabeza.html', 'utf8'), PIE: readFileSync('src/ventas/pie.html', 'utf8'),
+    }
+    const poner = (t: string) => t.replace(/%([A-Z]+)%/g, (m, k: string) => v[k] ?? m)
+    return poner(poner(h))
   } },
 })
 /** En desarrollo, /app/loquesea y /s/token abren su página, igual que publicado. */

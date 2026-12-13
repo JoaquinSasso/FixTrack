@@ -1,5 +1,5 @@
 // Mensajes cortos al pie de la pantalla y registro de errores.
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore'
+import { type DocumentReference, addDoc, collection, getDocFromServer, serverTimestamp } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import { VERSION } from '../marca'
 
@@ -38,11 +38,16 @@ export function registrarError(e: unknown, donde: string) {
 /**
  * Ejecuta una escritura sin esperarla: Firestore ya la guardó en el teléfono y
  * la promesa recién termina cuando llega al servidor. Solo avisa si la rechazan.
+ *
+ * Si la señal se corta justo antes de la confirmación, el teléfono manda lo
+ * mismo otra vez y el servidor rechaza la copia. `testigo` es un documento que
+ * solo existe si la primera llegó: en ese caso no se perdió nada.
  */
-export function guardar(p: Promise<unknown>, donde: string, siFalla = 'No se pudo guardar el último cambio.') {
-  p.catch((e) => {
-    registrarError(e, donde)
+export function guardar(p: Promise<unknown>, donde: string, siFalla = 'No se pudo guardar el último cambio.', testigo?: DocumentReference) {
+  p.catch(async (e) => {
     const permiso = (e as { code?: string }).code === 'permission-denied'
+    if (permiso && testigo && await getDocFromServer(testigo).then((d) => d.exists(), () => false)) return
+    registrarError(e, donde)
     avisar(permiso ? `${siFalla} Puede que otra persona lo haya cambiado o que el plan esté vencido.` : siFalla, 'error')
   })
 }

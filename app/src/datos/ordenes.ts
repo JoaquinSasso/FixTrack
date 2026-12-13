@@ -23,9 +23,11 @@ export const milis = (s: Timestamp | null | undefined, si = Date.now()) => s?.to
 
 export function evento(lote: WriteBatch, q: Quien, oid: string, tipo: TipoEvento, texto: string, extra: Partial<Evento> = {}, id?: string) {
   const col = collection(db, 'talleres', q.taller.id, 'ordenes', oid, 'eventos')
-  lote.set(id ? doc(col, id) : doc(col), {
+  const ref = id ? doc(col, id) : doc(col)
+  lote.set(ref, {
     tipo, texto, por: auth.currentUser!.uid, porNombre: q.yo.nombre, en: serverTimestamp(), enTelefono: Date.now(), ...extra,
   })
+  return ref
 }
 
 // ---------- Alta ----------
@@ -70,7 +72,7 @@ export function crearOrden(q: Quien, n: NuevaOrden): Orden {
   const lote = writeBatch(db)
   const ref = doc(collection(db, 'talleres', tid, 'ordenes'))
   const cid = idCliente(n)
-  const eid = n.serie ? idEquipo(n.serie) : n.equipoId ?? doc(collection(db, 'x')).id
+  const eid = n.serie ? idEquipo(n.serie) : n.equipoId || doc(collection(db, 'x')).id
   const cliente = { id: cid, nombre: n.nombre.trim(), telefono: n.telefono }
   const equipo = { id: eid, tipo: n.tipo, marca: n.marca.trim(), modelo: n.modelo.trim(), serie: limpiarSerie(n.serie), anio: n.anio ?? '' }
   const datos: Omit<Orden, 'id'> = {
@@ -92,9 +94,9 @@ export function crearOrden(q: Quien, n: NuevaOrden): Orden {
   }, { merge: true })
   const orden = comoOrden(ref.id, datos)
   lote.set(refPublico(datos.token), { ...datosPublicos(q, orden), actualizado: serverTimestamp() })
-  evento(lote, q, ref.id, 'creada', n.garantiaDe ? 'Ingresó por garantía' : 'Recibió el equipo')
+  const testigo = evento(lote, q, ref.id, 'creada', n.garantiaDe ? 'Ingresó por garantía' : 'Recibió el equipo')
   contar(tid, { creadas: 1, segundosAlta: n.segundos, ...(n.garantiaDe ? { garantias: 1 } : {}) }, lote)
-  guardar(lote.commit(), 'crear orden', 'No se pudo guardar la orden.')
+  guardar(lote.commit(), 'crear orden', 'No se pudo guardar la orden.', testigo)
   return orden
 }
 
@@ -141,23 +143,23 @@ export function ponerEstado(lote: WriteBatch, q: Quien, o: Orden, estado: Estado
 export function cambiarEstado(q: Quien, o: Orden, estado: Estado, texto?: string) {
   const lote = writeBatch(db)
   ponerEstado(lote, q, o, estado)
-  evento(lote, q, o.id, 'estado', texto ?? ESTADOS[estado].nombre)
-  guardar(lote.commit(), 'cambiar estado')
+  const testigo = evento(lote, q, o.id, 'estado', texto ?? ESTADOS[estado].nombre)
+  guardar(lote.commit(), 'cambiar estado', undefined, testigo)
 }
 
 export function anular(q: Quien, o: Orden, motivo: string) {
   const lote = writeBatch(db)
   ponerEstado(lote, q, o, 'anulado', { motivoAnulada: motivo })
-  evento(lote, q, o.id, 'estado', `Anuló la orden: ${motivo}`)
+  const testigo = evento(lote, q, o.id, 'estado', `Anuló la orden: ${motivo}`)
   contar(q.taller.id, { anuladas: 1 }, lote)
-  guardar(lote.commit(), 'anular')
+  guardar(lote.commit(), 'anular', undefined, testigo)
 }
 
 export function anotar(q: Quien, o: Orden, texto: string, dictado = false) {
   const lote = writeBatch(db)
-  evento(lote, q, o.id, 'nota', texto.trim().slice(0, 4000))
+  const testigo = evento(lote, q, o.id, 'nota', texto.trim().slice(0, 4000))
   contar(q.taller.id, { notas: 1, ...(dictado ? { dictados: 1 } : {}) }, lote)
-  guardar(lote.commit(), 'nota', 'No se pudo guardar la nota.')
+  guardar(lote.commit(), 'nota', 'No se pudo guardar la nota.', testigo)
 }
 
 /** Cambia solo los campos indicados: dos personas pueden editar cosas distintas a la vez. */
@@ -165,8 +167,8 @@ export function editar(q: Quien, o: Orden, cambios: Record<string, unknown>, tex
   const lote = writeBatch(db)
   lote.update(refOrden(q.taller.id, o.id), cambios)
   if (publico) lote.update(refPublico(o.token), { ...publico, actualizado: serverTimestamp() })
-  evento(lote, q, o.id, tipo, texto)
-  guardar(lote.commit(), 'editar orden')
+  const testigo = evento(lote, q, o.id, tipo, texto)
+  guardar(lote.commit(), 'editar orden', undefined, testigo)
 }
 
 export function asignar(q: Quien, o: Orden, m: Miembro | null) {
@@ -177,9 +179,9 @@ export function asignar(q: Quien, o: Orden, m: Miembro | null) {
 export function marcarAvisado(q: Quien, o: Orden, aviso: Aviso) {
   const lote = writeBatch(db)
   if (o.aviso === aviso) lote.update(refOrden(q.taller.id, o.id), { aviso: null })
-  evento(lote, q, o.id, 'aviso', `Avisó al cliente por WhatsApp: ${AVISOS[aviso].nombre.toLowerCase()}`)
+  const testigo = evento(lote, q, o.id, 'aviso', `Avisó al cliente por WhatsApp: ${AVISOS[aviso].nombre.toLowerCase()}`)
   contar(q.taller.id, { avisos: 1 }, lote)
-  guardar(lote.commit(), 'aviso')
+  guardar(lote.commit(), 'aviso', undefined, testigo)
 }
 
 // ---------- Ingreso ----------
@@ -212,8 +214,8 @@ export function sellarIngreso(q: Quien, o: Orden, ingreso: Ingreso, fotos: Foto[
     ...(firmado ? { conforme: true } : {}),
     actualizado: serverTimestamp(),
   })
-  evento(lote, q, o.id, 'sello', firmado ? `Cerró el ingreso con la firma de ${ingreso.firmante || o.cliente.nombre}` : 'Cerró el ingreso')
-  guardar(lote.commit(), 'sellar ingreso', 'No se pudo cerrar el ingreso.')
+  const testigo = evento(lote, q, o.id, 'sello', firmado ? `Cerró el ingreso con la firma de ${ingreso.firmante || o.cliente.nombre}` : 'Cerró el ingreso')
+  guardar(lote.commit(), 'sellar ingreso', 'No se pudo cerrar el ingreso.', testigo)
 }
 
 // ---------- Presupuesto y cobro ----------
@@ -234,9 +236,9 @@ export function enviarPresupuesto(q: Quien, o: Orden, d: Dinero) {
   ponerEstado(lote, q, o, 'presupuestado',
     { presupuesto: { estado: 'enviado', version, en: serverTimestamp() }, aviso: 'presupuesto' },
     { presupuesto: { version, estado: 'enviado', items: d.items, total: d.total, nota: d.nota, enviado: Date.now() } })
-  evento(lote, q, o.id, 'presupuesto', version === 1 ? 'Hizo el presupuesto' : `Cambió el presupuesto (versión ${version})`)
+  const testigo = evento(lote, q, o.id, 'presupuesto', version === 1 ? 'Hizo el presupuesto' : `Cambió el presupuesto (versión ${version})`)
   contar(q.taller.id, { presupuestos: 1 }, lote)
-  guardar(lote.commit(), 'presupuesto', 'No se pudo enviar el presupuesto.')
+  guardar(lote.commit(), 'presupuesto', 'No se pudo enviar el presupuesto.', testigo)
 }
 
 /** Cuando el cliente contesta en persona o por teléfono. */
@@ -246,9 +248,9 @@ export function decidirPresupuesto(q: Quien, o: Orden, aprobado: boolean, motivo
   ponerEstado(lote, q, o, aprobado ? 'aprobado' : 'listo',
     { 'presupuesto.estado': estado, ...(aprobado ? {} : { rechazo: motivo, aviso: null }) },
     o.presupuesto.version ? { 'presupuesto.estado': estado } : {})
-  evento(lote, q, o.id, 'presupuesto', aprobado ? 'Anotó que el cliente aprobó' : `Anotó que el cliente no aprobó${motivo ? `: ${motivo}` : ''}`)
+  const testigo = evento(lote, q, o.id, 'presupuesto', aprobado ? 'Anotó que el cliente aprobó' : `Anotó que el cliente no aprobó${motivo ? `: ${motivo}` : ''}`)
   contar(q.taller.id, aprobado ? { aprobados: 1 } : { rechazados: 1 }, lote)
-  guardar(lote.commit(), 'decidir presupuesto')
+  guardar(lote.commit(), 'decidir presupuesto', undefined, testigo)
 }
 
 export interface Entrega { cobrado?: number; medio?: string; debe?: number; garantiaDias: number; proximoService?: { fecha?: string; km?: string } | null }
@@ -260,9 +262,9 @@ export function entregar(q: Quien, o: Orden, e: Entrega, vePrecios: boolean) {
     lote.set(refDinero(q.taller.id, o.id), { cobrado: e.cobrado ?? 0, medio: e.medio ?? '', debe: e.debe ?? 0, cobradoEn: serverTimestamp() }, { merge: true })
   }
   if (e.proximoService) lote.set(doc(db, 'talleres', q.taller.id, 'equipos', o.equipo.id), { proximoService: e.proximoService }, { merge: true })
-  evento(lote, q, o.id, 'estado', `Entregó. ${garantia}`)
+  const testigo = evento(lote, q, o.id, 'estado', `Entregó. ${garantia}`)
   contar(q.taller.id, { entregadas: 1 }, lote)
-  guardar(lote.commit(), 'entregar', 'No se pudo registrar la entrega.')
+  guardar(lote.commit(), 'entregar', 'No se pudo registrar la entrega.', testigo)
 }
 
 // ---------- Respuestas que el cliente dio desde su link ----------

@@ -3,7 +3,7 @@ import { db } from './firebase'
 import { comoOrden, milis, refDinero } from './ordenes'
 import { ESTADOS } from '../dominio/estados'
 import { RUBROS } from '../dominio/rubros'
-import { fechaLarga, verSerie, verTelefono } from '../dominio/texto'
+import { dia, fechaLarga, verSerie, verTelefono } from '../dominio/texto'
 import type { Dinero, Orden, Taller } from '../dominio/tipos'
 
 /** Una celda que empieza con = + - @ se ejecuta como fórmula en Excel: se neutraliza. */
@@ -38,7 +38,7 @@ export async function exportar(t: Taller) {
   ]
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob(['﻿' + filas.map((f) => f.map(celda).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }))
-  a.download = `ordenes-${new Date().toISOString().slice(0, 10)}.csv`
+  a.download = `ordenes-${dia(Date.now())}.csv`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)
 }

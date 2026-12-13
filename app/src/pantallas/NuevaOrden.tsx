@@ -13,7 +13,7 @@ import { TextoDictado } from '../ui/Dictado'
 import { Camara } from '../ui/Camara'
 import { RUBROS } from '../dominio/rubros'
 import { ESTADOS } from '../dominio/estados'
-import { caracteristica, fecha, limpiarSerie, sinTildes, telefono, tituloEquipo, verSerie, verTelefono } from '../dominio/texto'
+import { caracteristica, dia, fecha, limpiarSerie, sinTildes, telefono, tituloEquipo, verSerie, verTelefono } from '../dominio/texto'
 import type { Cliente, Equipo, Orden } from '../dominio/tipos'
 
 interface Borrador {
@@ -203,7 +203,7 @@ export function NuevaOrden() {
           <section className="pila" aria-label="Más datos">
             {equipo.length > 1 && <Campo rotulo="Responsable"><select className="entrada" value={b.asignadaA} onChange={(e) => poner({ asignadaA: e.target.value })}><option value="">Lo decidimos después</option>{equipo.filter((m) => m.activo && !m.vendedor).map((m) => <option key={m.uid} value={m.uid}>{m.uid === yo.uid ? `${m.nombre} (yo)` : m.nombre}</option>)}</select></Campo>}
             {taller.rubro === 'celulares' && campoSerie}
-            <Campo rotulo="Prometido para"><input className="entrada" type="date" min={new Date().toISOString().slice(0, 10)} value={b.prometida} onChange={(e) => poner({ prometida: e.target.value })} /></Campo>
+            <Campo rotulo="Prometido para"><input className="entrada" type="date" min={dia(Date.now())} value={b.prometida} onChange={(e) => poner({ prometida: e.target.value })} /></Campo>
             <div className="dos">
               {r.kilometros && <Campo rotulo="Kilómetros"><input className="entrada num" inputMode="numeric" maxLength={7} value={b.km} onChange={(e) => poner({ km: e.target.value.replace(/\D/g, '') })} /></Campo>}
               {r.kilometros && <Campo rotulo="Año"><input className="entrada num" inputMode="numeric" maxLength={4} value={b.anio} onChange={(e) => poner({ anio: e.target.value.replace(/\D/g, '') })} /></Campo>}

@@ -76,7 +76,9 @@ export const hora = (ms: number) => new Intl.DateTimeFormat('es-AR', { hour: '2-
 export const fecha = (ms: number) => new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', timeZone: ZONA }).format(ms)
 export const fechaLarga = (ms: number) =>
   new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: ZONA }).format(ms)
-export const diaClave = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(ms).replaceAll('-', '')
+/** AAAA-MM-DD con la hora de acá: en UTC, desde las 21 ya sería mañana. */
+export const dia = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(ms)
+export const diaClave = (ms: number) => dia(ms).replaceAll('-', '')
 export const cuando = (ms: number, ahora = Date.now()) =>
   diaClave(ms) === diaClave(ahora) ? hora(ms) : `${fecha(ms)}, ${hora(ms)}`
 

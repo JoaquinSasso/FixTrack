@@ -6,7 +6,7 @@ import { idEquipo, totalItems } from '../datos/ordenes'
 import { enDias } from '../datos/equipo'
 import { ESTADOS, abierta } from '../dominio/estados'
 import { RUBROS } from '../dominio/rubros'
-import { codigoCorto, limpiarSerie, secreto, sinTildes, tituloEquipo, verSerie } from '../dominio/texto'
+import { codigoCorto, dia, limpiarSerie, secreto, sinTildes, tituloEquipo, verSerie } from '../dominio/texto'
 import { DIAS_DEMO, PLANES } from '../marca'
 import { ilustrar, type Vista } from './ilustrar'
 import type { Aviso, Estado, Item, Rubro } from '../dominio/tipos'
@@ -122,7 +122,7 @@ export async function crearDemo(d: DatosDemo, avance: (t: string) => void): Prom
     e.notas.forEach(([h, t]) => ev(h, 'nota', t))
     await lote.commit()
   }
-  await setDoc(doc(db, 'visitas', tid), { taller: d.nombre.trim(), rubro: d.rubro, contacto: d.contacto.trim(), telefono: d.telefono, nota: d.nota.trim(), estado: 'demo', tid, inv, creada: Timestamp.now(), seguir: new Date(ahora + 3 * 864e5).toISOString().slice(0, 10) })
+  await setDoc(doc(db, 'visitas', tid), { taller: d.nombre.trim(), rubro: d.rubro, contacto: d.contacto.trim(), telefono: d.telefono, nota: d.nota.trim(), estado: 'demo', tid, inv, creada: Timestamp.now(), seguir: dia(ahora + 3 * 864e5) })
   return { tid, link: linkDemo(tid, inv) }
 }
 export const linkDemo = (tid: string, inv: string) => `${location.origin}/app/entrar/${tid}/${inv}`

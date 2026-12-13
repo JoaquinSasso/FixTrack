@@ -8,6 +8,7 @@ import { registerSW } from 'virtual:pwa-register'
 import { App } from './App'
 import { ProveedorSesion } from './datos/sesion'
 import { avisar } from './datos/avisador'
+import { Tropiezo } from './ui/Tropiezo'
 
 // La versión nueva se aplica cuando la persona quiere: nunca en medio de una carga.
 const actualizar = registerSW({
@@ -18,5 +19,5 @@ const actualizar = registerSW({
 void navigator.storage?.persist?.()
 
 createRoot(document.getElementById('raiz')!).render(
-  <BrowserRouter basename="/app"><ProveedorSesion><App /></ProveedorSesion></BrowserRouter>,
+  <Tropiezo><BrowserRouter basename="/app"><ProveedorSesion><App /></ProveedorSesion></BrowserRouter></Tropiezo>,
 )

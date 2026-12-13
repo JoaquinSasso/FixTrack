@@ -56,7 +56,7 @@ export function Quedarmela() {
   }
   return (
     <main className="pagina" style={{ maxWidth: 480 }}>
-      <Encabezado titulo={`Quedarte con ${taller.nombre}`} volver="/" />
+      <Encabezado titulo="Quedármela" volver="/" />
       {paso === 'pasando' ? <p role="status" className="aviso azul">Preparando tu taller. Puede tardar un minuto: no cierres la app.</p> : <>
         <p>Empiezan {DIAS_PRUEBA} días gratis, sin tarjeta. Se borran las órdenes de ejemplo y quedan las que cargaste vos.</p>
         {mal && <p className="aviso rojo" role="alert">{mal}</p>}

@@ -106,7 +106,7 @@ export function Tarjeta({ o, abrir, compacta, activa, arrastrar }: { o: Orden; a
       <span className="orden-cuerpo">
         <span className="fila" style={{ justifyContent: 'space-between' }}>
           <span className="orden-titulo corta">{tituloEquipo(o.equipo)}</span>
-          <Serie serie={o.equipo.serie} rubro={taller.rubro} />
+          <Serie serie={o.equipo.serie} rubro={taller.rubro} corta />
         </span>
         <span className="corta suave">{[falla, o.cliente.nombre].filter(Boolean).join(' · ')}</span>
         <span className="fila" style={{ justifyContent: 'space-between' }}>

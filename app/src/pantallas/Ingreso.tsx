@@ -46,6 +46,11 @@ function Formulario({ o }: { o: Orden }) {
     const t = setTimeout(() => { tocado.current = false; guardar(updateDoc(refOrden(tid, o.id), { ingreso: { ...d, selladoEn: null } }), 'ingreso') }, 700)
     return () => clearTimeout(t)
   }, [d, sellado, tid, o.id])
+  // Si sale antes de ese guardado, se guarda al irse.
+  const ultimo = useRef({ d, sellado }); ultimo.current = { d, sellado }
+  useEffect(() => () => {
+    if (tocado.current && !ultimo.current.sellado) guardar(updateDoc(refOrden(tid, o.id), { ingreso: { ...ultimo.current.d, selladoEn: null } }), 'ingreso')
+  }, [tid, o.id])
   // Lo que cargue otro compañero aparece mientras uno no esté escribiendo.
   useEffect(() => { if (!tocado.current) setD(o.ingreso) }, [o.ingreso])
 

@@ -10,7 +10,7 @@ import { Campo, Cargando, Confirmar, Encabezado, Hoja, Opciones, Segmentos, Vaci
 import { CodigoQR } from '../ui/CodigoQR'
 import { RUBROS } from '../dominio/rubros'
 import { linkWhatsapp } from '../dominio/mensajes'
-import { diaClave, fecha, hace, plata, telefono, verTelefono } from '../dominio/texto'
+import { dia, diaClave, fecha, hace, plata, telefono, verTelefono } from '../dominio/texto'
 import { MARCA, PLANES } from '../marca'
 import { crearDemo, linkDemo, type DatosDemo } from './demo'
 import type { Plan, Rubro, Taller } from '../dominio/tipos'
@@ -84,7 +84,7 @@ function Visitas({ l }: { l: Visita[] | null }) {
   const [filtro, setFiltro] = useState<EstadoVisita | 'seguir'>('seguir')
   const [abierta, setAbierta] = useState<Visita | 'nueva' | null>(null)
   if (!l) return <Cargando />
-  const hoy = new Date().toISOString().slice(0, 10)
+  const hoy = dia(Date.now())
   const ver = l.filter((v) => (filtro === 'seguir' ? v.estado !== 'no' && v.estado !== 'pago' && v.seguir <= hoy : v.estado === filtro))
   return (
     <>
@@ -99,7 +99,7 @@ function Visitas({ l }: { l: Visita[] | null }) {
 }
 
 function FichaVisita({ v, cerrar }: { v: Visita | null; cerrar: () => void }) {
-  const [d, setD] = useState({ taller: v?.taller ?? '', rubro: v?.rubro ?? ('mecanica' as Rubro), contacto: v?.contacto ?? '', telefono: v ? verTelefono(v.telefono) : '', nota: v?.nota ?? '', estado: v?.estado ?? ('interesado' as EstadoVisita), seguir: v?.seguir ?? new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10) })
+  const [d, setD] = useState({ taller: v?.taller ?? '', rubro: v?.rubro ?? ('mecanica' as Rubro), contacto: v?.contacto ?? '', telefono: v ? verTelefono(v.telefono) : '', nota: v?.nota ?? '', estado: v?.estado ?? ('interesado' as EstadoVisita), seguir: v?.seguir ?? dia(Date.now() + 3 * 864e5) })
   const [qr, setQr] = useState(false)
   const poner = (c: Partial<typeof d>) => setD({ ...d, ...c })
   const tel = telefono(d.telefono)

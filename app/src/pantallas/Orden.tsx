@@ -15,7 +15,7 @@ import { TextoDictado, sePuedeDictar } from '../ui/Dictado'
 import { abierta, avance, siguiente } from '../dominio/estados'
 import { AVISOS, linkCliente, linkWhatsapp, mensaje } from '../dominio/mensajes'
 import { RUBROS } from '../dominio/rubros'
-import { cuando, fecha, fechaLarga, plata, telefono, tituloEquipo, verTelefono, caracteristica } from '../dominio/texto'
+import { cuando, dia, fecha, fechaLarga, plata, telefono, tituloEquipo, verSerie, verTelefono, caracteristica } from '../dominio/texto'
 import { Entregar } from './Entregar'
 import type { Aviso, Estado, Evento, Foto, Orden } from '../dominio/tipos'
 
@@ -115,10 +115,10 @@ function Detalle({ o, enPanel }: { o: Orden; enPanel?: boolean }) {
         {o.motivoAnulada && o.estado === 'anulado' && <p>Motivo: {o.motivoAnulada}</p>}
         <hr className="separa" />
         <button className="fila dato" onClick={() => setPanel('responsable')} disabled={vencido}><span className="suave">Responsable</span><span className="fuerte crece">{o.asignadaNombre || 'Nadie todavía'}</span><ChevronRight size={20} /></button>
-        {o.prometida && <div className="fila dato"><span className="suave">Prometido</span><span className={`fuerte crece num${abierta(o.estado) && o.prometida < new Date().toISOString().slice(0, 10) ? ' atrasado' : ''}`}>{fecha(Date.parse(o.prometida + 'T15:00:00Z'))}</span></div>}
+        {o.prometida && <div className="fila dato"><span className="suave">Prometido</span><span className={`fuerte crece num${abierta(o.estado) && o.prometida < dia(Date.now()) ? ' atrasado' : ''}`}>{fecha(Date.parse(o.prometida + 'T15:00:00Z'))}</span></div>}
         {vePrecios && abierta(o.estado) && (
           <button className="fila dato" onClick={() => ir(`/orden/${o.id}/presupuesto`)} disabled={vencido && !total}><span className="suave">Presupuesto</span>
-            <span className="fuerte crece num">{total ? plata(total) : 'Hacer'}{o.presupuesto.estado !== 'no' && <span className="chico suave"> {{ enviado: 'esperando respuesta', aprobado: 'aprobado', rechazado: 'no aprobado' }[o.presupuesto.estado]}</span>}</span><ChevronRight size={20} /></button>
+            <span className="fuerte crece num">{total ? plata(total) : dinero === undefined ? '' : 'Hacer'}{o.presupuesto.estado !== 'no' && <span className="chico suave"> {{ enviado: 'esperando respuesta', aprobado: 'aprobado', rechazado: 'no aprobado' }[o.presupuesto.estado]}</span>}</span><ChevronRight size={20} /></button>
         )}
         {vePrecios && o.estado === 'entregado' && dinero && <div className="fila dato"><span className="suave">Cobrado</span><span className="fuerte crece num">{plata(dinero.cobrado ?? 0)}{dinero.medio && ` · ${dinero.medio}`}{!!dinero.debe && <span className="atrasado"> · debe {plata(dinero.debe)}</span>}</span></div>}
         {o.presupuesto.estado === 'rechazado' && <p className="aviso ambar">El cliente no aprobó el presupuesto{o.rechazo ? `: «${o.rechazo}»` : '.'}</p>}
@@ -268,7 +268,7 @@ function EditarDatos({ o, cerrar }: { o: Orden; cerrar: () => void }) {
     if (que.length) {
       editar({ taller, yo }, o, {
         'cliente.nombre': d.nombre.trim(), 'cliente.telefono': t, 'equipo.marca': equipo.marca, 'equipo.modelo': equipo.modelo, 'equipo.serie': equipo.serie, detalle: d.detalle.trim(), prometida: d.prometida || null,
-      }, `Corrigió ${que.join(', ')}`, { cliente: d.nombre.trim(), equipo: tituloEquipo(equipo), serie: equipo.serie, fallas: [...o.fallas, d.detalle.trim()].filter(Boolean).join(' · ') })
+      }, `Corrigió ${que.join(', ')}`, { cliente: d.nombre.trim(), equipo: tituloEquipo(equipo), serie: verSerie(equipo.serie, taller.rubro), fallas: [...o.fallas, d.detalle.trim()].filter(Boolean).join(' · ') })
     }
     cerrar()
   }

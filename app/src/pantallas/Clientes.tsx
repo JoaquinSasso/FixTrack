@@ -48,7 +48,7 @@ export function Clientes() {
       <div className="buscador"><Search size={20} aria-hidden="true" />
         <input className="entrada" type="search" aria-label="Buscar clientes" placeholder={`Nombre, teléfono o ${taller.rubro === 'mecanica' ? 'patente' : 'IMEI'}`} value={texto} onChange={(e) => setTexto(e.target.value)} /></div>
       {equipos.length > 0 && <ul className="lista">{equipos.map((e) => (
-        <li key={e.id}><button className="renglon" onClick={() => ir(`/equipo/${e.id}`)}><span className="crece"><span className="fuerte">{tituloEquipo(e)}</span><br /><span className="suave chico">{e.clienteNombre}</span></span><Serie serie={e.serie} rubro={taller.rubro} /><ChevronRight size={20} /></button></li>))}</ul>}
+        <li key={e.id}><button className="renglon" onClick={() => ir(`/equipo/${e.id}`)}><span className="crece"><span className="fuerte">{tituloEquipo(e)}</span><br /><span className="suave chico">{e.clienteNombre}</span></span><Serie serie={e.serie} rubro={taller.rubro} corta /><ChevronRight size={20} /></button></li>))}</ul>}
       {!clientes ? <Cargando /> : clientes.length ? (
         <ul className="lista">{clientes.map((c) => (
           <li key={c.id}><button className="renglon" onClick={() => ir(`/clientes/${c.id}`)}><span className="crece"><span className="fuerte">{c.nombre}</span><br /><span className="suave chico num">{c.telefono ? verTelefono(c.telefono) : 'Sin teléfono'}</span></span><ChevronRight size={20} /></button></li>))}</ul>
@@ -90,7 +90,7 @@ export function FichaCliente() {
       {c.notas && <p className="aviso">{c.notas}</p>}
       {debe.length > 0 && <div className="aviso ambar"><p className="fuerte num">Debe {plata(debe.reduce((a, x) => a + x.monto, 0))}</p>{debe.map(({ o, monto }) => <button key={o.id} className="boton" onClick={() => ir(`/orden/${o.id}`)}>Orden {o.numero ?? o.codigo} · {plata(monto)}</button>)}</div>}
       {equipos.length > 0 && <section className="pila"><h2>{taller.rubro === 'mecanica' ? 'Vehículos' : 'Equipos'}</h2><ul className="lista">{equipos.map((e) => (
-        <li key={e.id}><button className="renglon" onClick={() => ir(`/equipo/${e.id}`)}><span className="crece fuerte">{tituloEquipo(e)}</span><Serie serie={e.serie} rubro={taller.rubro} /><ChevronRight size={20} /></button></li>))}</ul></section>}
+        <li key={e.id}><button className="renglon" onClick={() => ir(`/equipo/${e.id}`)}><span className="crece fuerte">{tituloEquipo(e)}</span><Serie serie={e.serie} rubro={taller.rubro} corta /><ChevronRight size={20} /></button></li>))}</ul></section>}
       <section className="pila"><h2>Órdenes</h2>{!ordenes ? <Cargando /> : <ul className="ordenes">{ordenes.map((o) => <li key={o.id}><Tarjeta o={o} abrir={() => ir(`/orden/${o.id}`)} /></li>)}</ul>}</section>
       {!vencido && <div className="pie"><button className="boton talon grande" onClick={() => ir(`/nueva?cliente=${c.id}`)}><Plus />Nueva orden</button></div>}
       {editar && <EditarCliente c={c} cerrar={() => setEditar(false)} />}

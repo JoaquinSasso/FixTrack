@@ -3,7 +3,7 @@ import { useTaller } from '../datos/sesion'
 import { entregar } from '../datos/ordenes'
 import { avisar } from '../datos/avisador'
 import { Campo, Hoja, Opciones } from '../ui/piezas'
-import { leerPlata, plata } from '../dominio/texto'
+import { dia, leerPlata, plata } from '../dominio/texto'
 import type { Dinero, Orden } from '../dominio/tipos'
 
 const ULTIMA = 'garantia-ultima'
@@ -23,7 +23,7 @@ export function Entregar({ o, dinero, cerrar }: { o: Orden; dinero: Dinero | nul
     localStorage.setItem(ULTIMA, String(garantia))
     entregar({ taller, yo }, o, {
       cobrado: pago, medio: pago ? medio : '', debe, garantiaDias: garantia,
-      proximoService: km ? { km: kmBase ? String(kmBase + km) : `+${km}`, fecha: new Date(Date.now() + (km / 10000) * 365 * 864e5).toISOString().slice(0, 10) } : null,
+      proximoService: km ? { km: kmBase ? String(kmBase + km) : `+${km}`, fecha: dia(Date.now() + (km / 10000) * 365 * 864e5) } : null,
     }, vePrecios)
     avisar('Entregado'); cerrar()
   }

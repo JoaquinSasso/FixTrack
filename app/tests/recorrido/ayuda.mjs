@@ -48,3 +48,73 @@ export const limpiar = async () => {
 export const tocar = (p, t, o) => p.getByRole('button', { name: t, ...o }).first().click()
 export function igual(a, b, que) { if (a !== b) throw new Error(`${que}: esperaba «${b}» y vino «${a}»`) ; console.log('  ok', que) }
 export const ok = (que) => console.log('  ok', que)
+
+// ---------- Pasos que se repiten ----------
+export async function crearTaller(p, { correo, nombre, persona, rubro }) {
+  await p.goto(`${BASE}/app/?nueva`)
+  await p.getByLabel('Correo').fill(correo); await p.getByLabel('Contraseña').fill('prueba-1234'); await tocar(p, 'Crear cuenta', { exact: true })
+  if (rubro) await tocar(p, rubro)
+  await p.getByLabel('Nombre del taller').fill(nombre); await p.getByLabel('Tu nombre').fill(persona); await p.getByLabel('Teléfono del taller').fill('264 528-8667')
+  await tocar(p, 'Empezar a usarlo'); await p.getByText('Todavía no hay trabajos').waitFor()
+}
+export async function cargarOrden(p, { tel, nombre, patente, marca = 'Fiat', modelo = 'Cronos', fotos = 0 }) {
+  await tocar(p, 'Nueva orden')
+  await p.getByLabel('Teléfono del cliente').fill(tel); await p.getByLabel('Nombre').fill(nombre)
+  if (patente) await p.getByLabel('Patente').fill(patente)
+  await p.getByLabel('Marca').fill(marca); await p.getByLabel('Modelo').fill(modelo)
+  if (fotos) {
+    await tocar(p, 'Sacar fotos'); await p.waitForTimeout(700)
+    for (let i = 0; i < fotos; i++) { await p.getByRole('button', { name: /^Sacar foto:/ }).click(); await p.waitForTimeout(250) }
+    await tocar(p, /^Listo/); await p.locator('.grilla-fotos img').nth(fotos - 1).waitFor()
+  }
+  await tocar(p, 'Guardar orden'); await p.getByRole('heading', { name: 'Cómo entró' }).waitFor()
+}
+export async function invitar(p, rol) {
+  await p.goto(`${BASE}/app/mas/equipo`); await tocar(p, 'Sumar a alguien')
+  if (rol) await tocar(p, rol, { exact: true })
+  await tocar(p, 'Mostrar el código')
+  const href = await p.getByRole('link', { name: 'Mandarlo por WhatsApp' }).getAttribute('href')
+  await tocar(p, 'Cerrar', { exact: true })
+  return decodeURIComponent(href).match(/https?:\/\/\S+\/entrar\/\S+/)[0]
+}
+export async function entrarInvitado(p, link, nombre) {
+  await p.goto(link); await p.getByLabel('¿Cómo te llamás?').fill(nombre); await tocar(p, 'Entrar', { exact: true })
+}
+/** Todos los documentos de una colección, con sus campos ya convertidos. */
+export async function leer(ruta) {
+  const v = (x) => ('nullValue' in x ? null : 'integerValue' in x ? Number(x.integerValue) : 'mapValue' in x ? campos(x.mapValue.fields ?? {}) : 'arrayValue' in x ? (x.arrayValue.values ?? []).map(v) : Object.values(x)[0])
+  const campos = (f) => Object.fromEntries(Object.entries(f).map(([k, x]) => [k, v(x)]))
+  const r = await admin('GET', `${ruta}?pageSize=300`)
+  return (r.documents ?? []).map((d) => ({ id: d.name.split('/').at(-1), ...campos(d.fields ?? {}) }))
+}
+export async function hasta(f, que, ms = 15000) {
+  const fin = Date.now() + ms; let r
+  do { r = await f(); if (r) return r; await new Promise((s) => setTimeout(s, 200)) } while (Date.now() < fin)
+  throw new Error(`No llegó: ${que}`)
+}
+/** Corre los pasos; si algo falla, deja una captura de cada pantalla abierta. */
+export async function correr(nombre, pasos) {
+  await limpiar(); const b = await abrir()
+  try { await pasos() } catch (e) {
+    console.error('FALLÓ:', e.message.split('\n').slice(0, 6).join('\n')); process.exitCode = 1
+    for (const [i, c] of b.contexts().entries()) for (const [j, x] of c.pages().entries()) await x.screenshot({ path: `capturas/falla-${nombre}-${i}-${j}.png` }).catch(() => {})
+  }
+  if (fallas.length) process.exitCode = 1
+  console.log(fallas.length ? `ERRORES:\n${[...new Set(fallas)].join('\n')}` : 'sin errores en la consola')
+  await b.close()
+}
+/** Espera a que en el teléfono no quede nada del taller: ni a cuál entrar, ni los documentos guardados. */
+export async function limpio(p) {
+  await hasta(() => p.evaluate(async () => {
+    if (Object.keys(localStorage).some((k) => k.startsWith('taller-actual') || k.startsWith('visto:'))) return false
+    const espera = (r) => new Promise((si, no) => { r.onsuccess = () => si(r.result); r.onerror = () => no(r.error) })
+    for (const { name } of await indexedDB.databases()) {
+      if (!name.startsWith('firestore')) continue
+      const base = await espera(indexedDB.open(name))
+      try {
+        for (const s of base.objectStoreNames) if (/^(remoteDocuments|mutations|documentOverlays)/.test(s) && await espera(base.transaction(s).objectStore(s).count())) return false
+      } finally { base.close() }
+    }
+    return true
+  }).catch(() => false), 'que se borre todo del teléfono')
+}

@@ -1,8 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BarChart3, ChevronRight, CreditCard, Download, LifeBuoy, LogOut, MessageSquareText, ShieldCheck, Smartphone, Store, Users, Wrench } from 'lucide-react'
-import { signOut } from 'firebase/auth'
-import { clearIndexedDbPersistence, terminate, waitForPendingWrites } from 'firebase/firestore'
+import { waitForPendingWrites } from 'firebase/firestore'
 import { auth, db } from '../datos/firebase'
 import { useTaller } from '../datos/sesion'
 import { useOrdenes } from '../datos/vivo'
@@ -10,20 +9,12 @@ import { vincularCorreo, vincularGoogle } from '../datos/equipo'
 import { exportar } from '../datos/exportar'
 import { avisar, registrarError } from '../datos/avisador'
 import { explicar } from '../datos/errores-auth'
+import { salir } from '../datos/salir'
 import { Campo, Confirmar, Encabezado, Hoja } from '../ui/piezas'
 import { IconoGoogle } from './Entrada'
 import { esIphone, instalada, instalar, sePuedeInstalar, suscribirInstalar } from '../ui/instalar'
 import { linkWhatsapp } from '../dominio/mensajes'
 import { MARCA, SOPORTE_TEL, VERSION } from '../marca'
-
-export async function salir() {
-  await signOut(auth)
-  // En un teléfono compartido no tiene que quedar nada del taller anterior.
-  try { await terminate(db); await clearIndexedDbPersistence(db) } catch { /* otra pestaña abierta */ }
-  for (const k of Object.keys(localStorage)) if (k.startsWith('taller-actual') || k.startsWith('visto:')) localStorage.removeItem(k)
-  sessionStorage.clear()
-  location.replace('/app/')
-}
 
 export function Mas() {
   const { taller, yo, admin, manda } = useTaller()

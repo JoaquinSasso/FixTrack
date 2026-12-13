@@ -1,8 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ClipboardList, Menu, Plus, Users } from 'lucide-react'
-import { signOut } from 'firebase/auth'
-import { auth } from './datos/firebase'
+import { salir } from './datos/salir'
 import { useSesion, useTaller } from './datos/sesion'
 import { ProveedorVivo, useOrdenes } from './datos/vivo'
 import { Carteles, Cargando, Confirmar, useConSenial, useEsPC } from './ui/piezas'
@@ -72,15 +71,15 @@ function Guardia() {
 }
 
 function SinAcceso({ motivo }: { motivo: 'baja' | 'demo_vencida' }) {
-  const [salir, setSalir] = useState(false)
+  const [preguntar, setPreguntar] = useState(false)
   return (
     <main className="pagina" style={{ paddingTop: '12dvh', maxWidth: 440, gap: 20 }}>
       <Logo alto={40} />
       <h1>{motivo === 'baja' ? 'Ya no tenés acceso a este taller' : 'Terminó la prueba'}</h1>
       <p className="suave">{motivo === 'baja' ? 'El dueño o el encargado te dio de baja. Si fue un error, pedile una invitación nueva.' : `Si querés seguir con ${MARCA}, escribinos y la reactivamos con lo que cargaste.`}</p>
       {motivo === 'demo_vencida' && <a className="boton lleno grande" href={linkWhatsapp(SOPORTE_TEL, `Hola, quiero seguir con ${MARCA}.`)}>Escribir por WhatsApp</a>}
-      <button className="boton" onClick={() => setSalir(true)}>Entrar con otra cuenta</button>
-      {salir && <Confirmar titulo="¿Salir de esta cuenta?" texto="Vas a poder entrar con otra cuenta u otra invitación." boton="Salir" hacer={() => void signOut(auth)} cerrar={() => setSalir(false)} />}
+      <button className="boton" onClick={() => setPreguntar(true)}>Entrar con otra cuenta</button>
+      {preguntar && <Confirmar titulo="¿Salir de esta cuenta?" texto="Vas a poder entrar con otra cuenta u otra invitación." boton="Salir" hacer={() => void salir()} cerrar={() => setPreguntar(false)} />}
     </main>
   )
 }

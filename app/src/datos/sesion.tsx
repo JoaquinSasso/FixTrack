@@ -29,19 +29,30 @@ export function useTaller() {
 }
 
 const CLAVE = 'taller-actual'
+// Con esto Firestore avisa también cuando el servidor confirma que algo no existe.
+// Sin eso, un «no hay» guardado en el teléfono dejaba la app cargando para siempre.
+const CONFIRMAR = { includeMetadataChanges: true }
+const ignorar = (e: Error) => { if ((e as { code?: string }).code !== 'permission-denied') registrarError(e, 'taller') }
 
 export function ProveedorSesion({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<User | null | undefined>(undefined)
   const [tid, setTid] = useState<string | null | undefined>(undefined)
-  const [taller, setTaller] = useState<Taller | null | undefined>(undefined)
-  const [yo, setYo] = useState<Miembro | null | undefined>(undefined)
+  // Cada dato guarda de quién y de qué taller salió. Si cambia el taller o la
+  // cuenta, lo anterior deja de valer en ese mismo instante.
+  const [deTaller, setTaller] = useState<{ clave: string; v: Taller | null }>()
+  const [deYo, setYo] = useState<{ clave: string; v: Miembro | null }>()
   const [equipo, setEquipo] = useState<Miembro[]>([])
   const [admin, setAdmin] = useState(false)
   const [ahora, setAhora] = useState(Date.now())
+  const uid = usuario?.uid
+  const clave = uid && tid ? `${uid}/${tid}` : null
+  const taller = !clave ? null : deTaller?.clave === clave ? deTaller.v : undefined
+  const yo = !clave ? null : deYo?.clave === clave ? deYo.v : undefined
+  const deBaja = yo?.activo === false
 
   useEffect(() => onAuthStateChanged(auth, (u) => {
     setUsuario(u)
-    if (!u) { setTid(null); setTaller(null); setYo(null); setEquipo([]); setAdmin(false) }
+    if (!u) { setTid(null); setEquipo([]); setAdmin(false) }
     else setTid((t) => t ?? undefined)
   }), [])
   useEffect(() => { const t = setInterval(() => setAhora(Date.now()), 60000); return () => clearInterval(t) }, [])
@@ -50,13 +61,14 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!usuario) return
     const guardado = localStorage.getItem(`${CLAVE}:${usuario.uid}`)
-    if (guardado) setTid(guardado)
+    setTid(guardado ?? undefined)
     const cortar = [
-      onSnapshot(doc(db, 'usuarios', usuario.uid), (d) => {
+      onSnapshot(doc(db, 'usuarios', usuario.uid), CONFIRMAR, (d) => {
         const t = (d.data()?.tid as string | undefined) ?? null
         if (!t && d.metadata.fromCache && (guardado || navigator.onLine)) return
         if (t) localStorage.setItem(`${CLAVE}:${usuario.uid}`, t)
-        setTid(t)
+        // Nadie borra este dato: si ya se sabe el taller, que falte no lo cambia.
+        setTid((antes) => t ?? antes ?? null)
       }, (e) => { registrarError(e, 'usuario'); setTid((t) => t ?? null) }),
       onSnapshot(doc(db, 'administradores', usuario.uid), (d) => setAdmin(d.exists()), () => setAdmin(false)),
     ]
@@ -64,22 +76,28 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   }, [usuario])
 
   useEffect(() => {
-    if (!usuario || !tid) { if (tid === null) { setTaller(null); setYo(null) } return }
-    setTaller(undefined); setYo(undefined)
+    if (!uid || !tid) return
+    const clave = `${uid}/${tid}`
     fijarTaller(tid)
-    const ignorar = (e: Error) => { if ((e as { code?: string }).code !== 'permission-denied') registrarError(e, 'taller') }
-    const cortar = [
-      onSnapshot(doc(db, 'talleres', tid, 'miembros', usuario.uid), (d) => {
-        if (!d.exists() && d.metadata.fromCache) return
-        setYo(d.exists() ? ({ uid: d.id, ...d.data() } as Miembro) : null)
-      }, (e) => { ignorar(e); setYo(null) }),
-      onSnapshot(doc(db, 'talleres', tid), (d) => {
-        if (!d.exists() && d.metadata.fromCache) return
-        setTaller(d.exists() ? ({ id: d.id, ...d.data() } as Taller) : null)
-      }, (e) => { ignorar(e); setTaller(null) }),
-    ]
-    return () => cortar.forEach((f) => f())
-  }, [usuario, tid])
+    return onSnapshot(doc(db, 'talleres', tid, 'miembros', uid), CONFIRMAR, (d) => {
+      if (!d.exists() && d.metadata.fromCache) return
+      const v = d.exists() ? ({ uid: d.id, ...d.data() } as Miembro) : null
+      // Volver después de una baja vale recién cuando lo confirma el servidor:
+      // antes de eso todavía no deja leer el taller.
+      setYo((antes) => (v?.activo && d.metadata.hasPendingWrites && antes?.clave === clave && !antes.v?.activo ? antes : { clave, v }))
+    }, (e) => { ignorar(e); setYo({ clave, v: null }) })
+  }, [uid, tid])
+
+  // De baja no se puede leer el taller. Si lo vuelven a sumar, se lee de nuevo.
+  useEffect(() => {
+    setTaller(undefined)
+    if (!uid || !tid || deBaja) return
+    const clave = `${uid}/${tid}`
+    return onSnapshot(doc(db, 'talleres', tid), CONFIRMAR, (d) => {
+      if (!d.exists() && d.metadata.fromCache) return
+      setTaller({ clave, v: d.exists() ? ({ id: d.id, ...d.data() } as Taller) : null })
+    }, (e) => { ignorar(e); setTaller({ clave, v: null }) })
+  }, [uid, tid, deBaja])
 
   const activo = yo?.activo === true
   const hasta = taller?.plan.hasta.toMillis() ?? 0
@@ -106,10 +124,10 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   const valor = useMemo<Sesion>(() => {
     const manda = yo?.rol === 'duenio' || yo?.rol === 'encargado'
     return {
-      cargando: usuario === undefined || (!!usuario && (tid === undefined || (!!tid && (taller === undefined || yo === undefined)))),
+      cargando: usuario === undefined || (!!usuario && (tid === undefined || (!!tid && (yo === undefined || (taller === undefined && !deBaja))))),
       usuario: usuario ?? null, admin, tid: tid ?? null, taller: taller ?? null, yo: yo ?? null, equipo,
       sinAcceso, vencido, manda, vePrecios: manda || !!taller?.ajustes?.tecnicoVePrecios,
     }
-  }, [usuario, admin, tid, taller, yo, equipo, sinAcceso, vencido])
+  }, [usuario, admin, tid, taller, yo, deBaja, equipo, sinAcceso, vencido])
   return <Contexto value={valor}>{children}</Contexto>
 }

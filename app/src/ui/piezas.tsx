@@ -93,14 +93,22 @@ export function Confirmar({ titulo, texto, boton, peligro, hacer, cerrar }: {
 
 export const EstadoVer = ({ estado }: { estado: Estado }) => <span className={`estado ${ESTADOS[estado].tono}`}>{ESTADOS[estado].nombre}</span>
 
-export function Serie({ serie, rubro }: { serie: string; rubro: Rubro }) {
+/** `corta`: en las listas, un IMEI entero no deja lugar para el modelo. Alcanza con el final. */
+export function Serie({ serie, rubro, corta }: { serie: string; rubro: Rubro; corta?: boolean }) {
   if (!serie) return null
-  if (rubro !== 'mecanica') return <span className="serie-texto num">{serie}</span>
+  if (rubro !== 'mecanica') return <span className="serie-texto num">{corta && serie.length > 10 ? `…${serie.slice(-6)}` : serie}</span>
   const vieja = /^([A-Z]{3}\d{3}|\d{3}[A-Z]{3})$/.test(limpiarSerie(serie))
   return <span className={`patente num${vieja ? ' vieja' : ''}`}>{verSerie(serie, rubro)}</span>
 }
 
 export const Vacio = ({ children }: { children: ReactNode }) => <div className="vacio">{children}</div>
+
+/** Con poca señal, entrar puede tardar: que no parezca que se trabó. */
+export function SiTarda({ ms = 7000 }: { ms?: number }) {
+  const [ver, setVer] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setVer(true), ms); return () => clearTimeout(t) }, [ms])
+  return ver ? <p className="aviso ambar" role="status">Está tardando. Fijate si hay señal: apenas vuelva, sigue solo. No cierres esta pantalla.</p> : null
+}
 
 /** Espera un momento antes de mostrarse, para que no parpadee. */
 export function Cargando({ texto = 'Cargando…' }: { texto?: string }) {

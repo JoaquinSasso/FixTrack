@@ -84,7 +84,7 @@ export function useOrden(oid: string): Orden | null | undefined {
   const hayLista = !!deLista
   useEffect(() => {
     if (hayLista) return
-    return onSnapshot(refOrden(tid, oid), (d) => {
+    return onSnapshot(refOrden(tid, oid), { includeMetadataChanges: true }, (d) => {
       if (!d.exists() && d.metadata.fromCache && navigator.onLine) return
       setSuelta({ oid, o: d.exists() ? comoOrden(d.id, d.data({ serverTimestamps: 'estimate' })) : null })
     }, (e) => { registrarError(e, 'orden'); setSuelta({ oid, o: null }) })

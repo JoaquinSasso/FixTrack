@@ -57,7 +57,7 @@ export function guardarFoto(q: Quien, o: Orden, f: FotoLista, etapa: Foto['etapa
   sumarFoto(lote, tid, o, primera ? f.portada : undefined)
   if (etapa === 'entrega') lote.update(refPublico(o.token), { entrega: arrayUnion({ id: ref.id, lugar }), actualizado: serverTimestamp() })
   contar(tid, { fotos: 1 }, lote)
-  guardar(lote.commit(), 'foto', 'No se pudo guardar la foto.')
+  guardar(lote.commit(), 'foto', 'No se pudo guardar la foto.', ref)
 }
 
 export const marcarFoto = (tid: string, oid: string, fid: string, marcas: Marca[], nota: string) =>

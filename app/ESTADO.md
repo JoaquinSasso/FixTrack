@@ -1,42 +1,63 @@
 # Estado del trabajo
 
-Pausado el 13/12/2026 para seguir en la notebook. Rama: `nueva-app`. Nada de esto está publicado.
+Al 13/12/2026. Rama: `nueva-app`. La app está completa y probada en local. Nada está publicado: falta el proyecto de Firebase.
 
 ## Para seguir en otra máquina
 
-Hace falta Node 24, Java (para el emulador) y Chrome. En la carpeta `app/`:
+Hace falta Node 24 o más nuevo, Java 21 (firebase-tools avisa que pronto va a pedir 25), Chrome y firebase-tools, que no está en `package.json`: `npm i -g firebase-tools`. En la carpeta `app/`:
 
 1. `npm ci`
 2. `npm run emuladores` (base de datos local, puertos 8180 y 9199)
 3. `npm run dev` y abrir http://127.0.0.1:5199/app/
-4. `node tests/recorrido/basico.mjs` recorre la app de punta a punta. Deja capturas en `capturas/`.
 
-`npm test` prueba la lógica. `npm run test:reglas` prueba los permisos, pero levanta su propio emulador: no correrlo junto con `npm run emuladores`. En Windows el emulador puede dejar un `java.exe` abierto que ocupa el puerto 8180.
+Para ver la versión compilada tal como va a estar en línea, en lugar de los pasos 2 y 3: `npm run probar-publicada` y abrir http://127.0.0.1:5180
 
-## Hecho
+## Pruebas
 
-- Permisos (`firestore.rules`): 26 pruebas pasaban. Después se cambiaron `conCuenta()` y el orden en los borrados de fotos: falta volver a correrlas.
-- Lógica (`src/dominio`): 22 pruebas pasan.
-- Escritas y compilando: ingreso, alta del taller, invitaciones, lista, tablero de PC, orden nueva, cámara, dictado, control de ingreso, orden, presupuesto, entrega, clientes, equipo, mensajes, números, plan, panel propio con demos, página del cliente y acta en PDF.
-- Probado en navegador: crear cuenta y taller, cargar una orden y sacar fotos. El resto no se probó todavía.
+- `npm test`: la lógica, 23 pruebas.
+- `npm run test:reglas`: los permisos, 26 pruebas. Levanta su propio emulador. Si ya hay uno corriendo: `npx vitest run tests/reglas`. Borra los datos locales.
+- `node tests/recorrido/ALGO.mjs`: usa la app en Chrome y deja capturas en `capturas/`. Con `BASE=http://127.0.0.1:5180` corre sobre la versión compilada.
+  - `basico`: una orden de punta a punta, con el cliente y el PDF.
+  - `equipo`: varios teléfonos, invitaciones, sin señal, bajas y cambio de taller. Solo con `npm run dev`.
+  - `demo`: panel propio, demo, «Quedármela» y vencimiento, en los dos rubros.
+  - `pc`: tablero, deuda, garantía, números, mensajes, planilla y salir.
+  - `publicada`: direcciones, encabezados y abrir sin señal. Solo con `npm run probar-publicada`.
 
-## Falla abierta
+En Windows el emulador puede dejar un `java.exe` abierto que ocupa el puerto 8180.
 
-Al crear el taller, la app a veces falla en `src/datos/vivo.tsx` porque `tid` llega en null a `collection()`. En la primera corrida no pasó; en la segunda sí. Sospecha, sin confirmar: en `src/datos/sesion.tsx` hay un instante en que `taller` y `yo` ya están y `tid` no, y `Guardia` (`src/App.tsx`) solo mira los dos primeros.
+## Publicar
 
-## Falta
+1. Crear el proyecto en Firebase, plan gratuito. La base va en `southamerica-east1` y después no se puede cambiar de región.
+2. Agregar una app web y copiar sus valores en `src/firebase.config.json`.
+3. Si la dirección no es quedoanotado.web.app, cambiar `sitio` en `src/marca.json`.
+4. `firebase deploy --project ID-DEL-PROYECTO`. Compila y sube páginas, permisos e ingreso. Se frena sola si la configuración es la local o es de otro proyecto.
+5. Revisar en la consola que estén activos correo, Google y anónimo. La parte `auth` de `firebase.json` no se pudo probar en local.
+6. Crear la cuenta propia en la app y, en la consola, un documento `administradores/{uid}` para abrir el panel propio.
 
-1. Arreglar esa falla y terminar el recorrido básico.
-2. Probar: varios teléfonos a la vez, sin señal, invitaciones, demo y «Quedármela», tablero de PC, celulares.
-3. Páginas de venta, términos y privacidad: hoy son archivos vacíos. Falta también la imagen `compartir-cliente.png`.
-4. Proyecto de Firebase nuevo, en el plan gratuito. `src/firebase.config.json` tiene valores locales, y `firebase.json` todavía no tiene la parte de hosting ni la de ingreso.
-5. Publicar y verificar en línea.
+El `firebase.json` de la raíz del repositorio es de la app anterior: publicar siempre desde `app/`.
+
+## Falta probar en línea
+
+- Entrar con Google y el correo para recuperar la contraseña.
+- iPhone con Safari: instalar, cámara y dictado. Las páginas de venta dicen que anda.
+- Un teléfono Android de verdad, con cámara real y mala señal.
+
+## Antes de vender
+
+- Confirmar el nombre «Quedó Anotado» (`src/marca.json`) y buscarlo en el INPI.
+- Confirmar los precios. Están solo en `src/planes.ts`.
+- Términos y privacidad son un borrador: los tiene que ver un abogado. Faltan CUIT y domicilio, y preguntarle si corresponde el botón de arrepentimiento. Plazos que elegí yo: 15 días de aviso para subir precios y 30 antes de borrar datos. También puse ajuste cada cuatro meses, año sin ajustes y un tope de responsabilidad de 12 meses de pago.
+- Las fotos ocupan hasta 300 KB y el plan gratuito guarda 1 GiB: entran unas 4.000 entre todos los talleres. La pantalla Plan de la app dice «fotos sin límite».
 
 ## Decisiones
 
 - Plan gratuito de Firebase hasta los pilotos: sin Storage ni Cloud Functions. Las fotos van en Firestore.
 - Se cobra por taller. Sin facturación electrónica y sin API de WhatsApp: solo links que se abren con un toque.
 - Proyecto limpio, sin migrar datos. La app anterior ya está sacada de línea.
-- Provisorios, a confirmar: el nombre «Quedó Anotado» (`src/marca.json`), los precios (`src/marca.ts`) y empezar por talleres mecánicos.
+- Se empieza por talleres mecánicos (provisorio).
+
+## Imágenes de las páginas
+
+`node scripts/capturas-ventas.mjs` rehace las pantallas de `public/ventas/` (borra los datos locales). `node scripts/compartir.mjs` rehace las dos que muestra WhatsApp al mandar un link.
 
 Informe completo: https://claude.ai/artifact/W7JB83eEngbGZ36EEheX3M

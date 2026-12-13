@@ -108,13 +108,15 @@ dialog.camara[open] { display: flex; flex-direction: column; }
 .marco.pc .pie { margin-inline: -28px; padding-inline: 28px; }
 .tablero { padding: 20px 24px; display: flex; flex-direction: column; gap: 18px; min-height: 100dvh; }
 .tablero-arriba { display: flex; gap: 12px; max-width: 760px; }
-.columnas { display: grid; grid-template-columns: repeat(6, minmax(212px, 1fr)); gap: 12px; overflow-x: auto; flex: 1; align-items: stretch; }
+.columnas { display: grid; grid-template-columns: repeat(6, minmax(158px, 1fr)); gap: 10px; overflow-x: auto; flex: 1; align-items: stretch; }
 .columna { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--radio); background: #e2e7f1; min-height: 220px; }
 .columna.sobre { background: var(--lapicera-suave); box-shadow: inset 0 0 0 2px var(--lapicera); }
 .columna h2 { display: flex; justify-content: space-between; padding: 2px 4px 4px; }
 .columna h2 .estado { font-size: 1rem; }
 .orden.compacta { padding: 10px; gap: 10px; align-items: flex-start; min-height: 0; }
 .orden.compacta img { width: 40px; height: 40px; margin-top: 2px; }
+/* Con la pantalla justa, la foto cede su lugar para que entren las seis columnas. */
+@media (max-width: 1640px) { .orden.compacta img { display: none; } }
 .orden.compacta .orden-titulo { font-size: 1rem; }
 .orden.compacta .orden-cuerpo > .fila:first-child { flex-wrap: wrap; gap: 4px 8px; }
 .orden.compacta .patente { font-size: 0.8rem; padding: 4px 5px 2px; border-top-width: 4px; }
@@ -132,6 +134,7 @@ table.tabla { width: 100%; border-collapse: collapse; }
 .tabla th { font-size: 0.9rem; color: var(--tinta-2); font-weight: 650; border-top: 0; }
 .desborda { overflow-x: auto; }
 .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); background: var(--papel); border-radius: var(--radio); overflow: hidden; gap: 1px; background: var(--linea); border: 1px solid var(--linea); }
+@media (min-width: 700px) { .cifras:has(> :nth-child(6)) { grid-template-columns: repeat(3, 1fr); } }
 .cifras > div { background: var(--papel); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
 .cifras dt { color: var(--tinta-2); font-size: 0.92rem; }
 .cifras dd { font-size: 1.5rem; font-weight: 750; line-height: 1.2; }
