@@ -1,0 +1,14 @@
+{
+  "indexes": [
+    { "collectionGroup": "ordenes", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "abierta", "order": "ASCENDING" }, { "fieldPath": "cerradaEn", "order": "DESCENDING" } ] },
+    { "collectionGroup": "ordenes", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "equipo.id", "order": "ASCENDING" }, { "fieldPath": "creadaEn", "order": "DESCENDING" } ] },
+    { "collectionGroup": "ordenes", "queryScope": "COLLECTION",
+      "fields": [ { "fieldPath": "cliente.id", "order": "ASCENDING" }, { "fieldPath": "creadaEn", "order": "DESCENDING" } ] }
+  ],
+  "fieldOverrides": [
+    { "collectionGroup": "archivo", "fieldPath": "datos", "indexes": [] },
+    { "collectionGroup": "fotos", "fieldPath": "mini", "indexes": [] }
+  ]
+}
