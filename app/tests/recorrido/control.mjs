@@ -63,6 +63,11 @@ await correr('control', async () => {
   console.log('Tablero en pantallas chicas')
   const pc = await telefono('pc', { pc: true }); await pc.goto(`${BASE}/app/`); await pc.getByLabel('Correo').fill('control@taller.test'); await pc.getByLabel('Contraseña').fill('prueba-1234'); await tocar(pc, 'Entrar', { exact: true }); await pc.locator('.columna').first().waitFor()
   const dina = await orden('Dina')
+  for (const [i, n] of ['Elsa', 'Fede', 'Gabi', 'Hugo'].entries()) {
+    await p.goto(`${BASE}/app/`); await tocar(p, 'Nueva orden'); await p.getByLabel('Nombre').fill(n); await p.getByLabel('Patente').fill(`KKF28${i}`); await p.getByLabel('Marca').fill('Ford'); await p.getByLabel('Modelo').fill('Territory Platinum 1.8'); await p.getByRole('button', { name: 'Frenos' }).click()
+    await tocar(p, 'Guardar orden'); await p.getByText('Historial').waitFor()
+  }
+  await pc.locator('.columna .orden').nth(6).waitFor()
   for (const [w2, h] of [[1920, 950], [1536, 730], [1366, 650], [1093, 520]]) {
     await pc.setViewportSize({ width: w2, height: h })
     for (const abierta of [false, true]) {
@@ -70,6 +75,8 @@ await correr('control', async () => {
       const limite = abierta ? (await pc.locator('.panel').boundingBox()).x : w2
       const cajas = await pc.locator('.columna h2').evaluateAll((l) => l.map((x) => { const r = x.getBoundingClientRect(); return [r.right, r.bottom] }))
       igual(cajas.filter(([d, b]) => d <= limite && b <= h).length, 6, `${w2}×${h}${abierta ? ' con una orden abierta' : ''}: se ven los seis estados`)
+      const rotas = await pc.locator('.columna .orden').evaluateAll((l) => l.filter((x) => x.scrollHeight > x.clientHeight + 1 || x.querySelector('.orden-cuerpo').getBoundingClientRect().bottom > x.getBoundingClientRect().bottom).length)
+      igual(rotas, 0, '   ninguna tarjeta aplastada')
       await foto(pc, `tablero-${w2}${abierta ? '-abierta' : ''}`)
     }
   }

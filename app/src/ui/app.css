@@ -123,6 +123,9 @@ dialog.camara[open] { display: flex; flex-direction: column; }
 .columna h2 { display: flex; justify-content: space-between; padding: 2px 4px 4px; }
 .columna h2 .estado { font-size: 1rem; }
 .orden.compacta { padding: 10px; gap: 10px; align-items: flex-start; min-height: 0; }
+/* Si no entran, se desplaza la columna: las tarjetas no se aplastan. */
+.columna > * { flex-shrink: 0; }
+.orden.compacta .num { white-space: nowrap; }
 .orden.compacta img { width: 40px; height: 40px; margin-top: 2px; }
 /* Con la pantalla justa, la foto cede su lugar para que entren las seis columnas. */
 @media (max-width: 1640px) { .orden.compacta img { display: none; } }
